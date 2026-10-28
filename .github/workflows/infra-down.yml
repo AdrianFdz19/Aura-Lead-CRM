@@ -1,10 +1,6 @@
 name: Infrastructure Down (Destroy)
 
 on:
-  schedule:
-    # Lunes a Viernes a las 5:00 PM hora local (23:00 UTC)
-    - cron: '0 23 * * 1-5'
-  
   workflow_dispatch: # Permite probarlo manualmente con un botón en GitHub
 
 jobs:

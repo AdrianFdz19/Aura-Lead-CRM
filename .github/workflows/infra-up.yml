@@ -1,10 +1,6 @@
 name: Infrastructure Up (Apply)
 
 on:
-  schedule:
-    # Lunes a Viernes a las 9:00 AM hora local (15:00 UTC)
-    - cron: '0 15 * * 1-5'
-  
   workflow_dispatch: # Permite probarlo manualmente con un botón en GitHub
 
 jobs:
