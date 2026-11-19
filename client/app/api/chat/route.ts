@@ -14,6 +14,19 @@ export async function POST(req: Request) {
 
     const tenantId = session.tenantId;
 
+    const isDemoMode = process.env.DEMO_MODE === "true";
+    const isDemoTenant = tenantId === process.env.DEMO_TENANT_ID;
+
+    if (isDemoMode || isDemoTenant) {
+        return NextResponse.json(
+            {
+                error: "Live AI generation is disabled in this public demo environment. Please check the demo video for this feature.",
+                code: "LIVE_AI_DISABLED_DEMO",
+            },
+            { status: 403 }
+        );
+    }
+
     // Obtener cliente dinámico según el tenant
     const { client, model } = await getOpenAIClient(tenantId);
 
@@ -40,7 +53,7 @@ export async function POST(req: Request) {
 
         // 1. Llamada básica a OpenAI
         const completion = await client.chat.completions.create({
-            model: model, 
+            model: model,
             messages: [
                 {
                     role: "system",

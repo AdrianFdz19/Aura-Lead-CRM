@@ -35,9 +35,9 @@ export async function GET(
         }
 
         const messages = await prisma.message.findMany({
-            where: { 
+            where: {
                 conversationId,
-                conversation: conversationFilter 
+                conversation: conversationFilter
             },
             orderBy: { createdAt: 'asc' }, // Muy importante: orden cronológico
         });
@@ -109,8 +109,14 @@ export async function POST(
         const phoneId = config.phoneNumberId;
 
         // 3. Enviar a WhatsApp API
-        const apiUrl ='https://graph.facebook.com';
+        const apiUrl = 'https://graph.facebook.com';
         const apiVersion = 'v25.0';
+
+        // Normalizar número de México (quitar el '1' después de '52' si viene con 13 dígitos)
+        const rawWaId = conversation.lead.waId;
+        const recipientPhone = rawWaId.startsWith('521') && rawWaId.length === 13
+            ? `52${rawWaId.slice(3)}`
+            : rawWaId;
 
         const response = await fetch(`${apiUrl}/${apiVersion}/${phoneId}/messages`, {
             method: 'POST',
@@ -120,7 +126,7 @@ export async function POST(
             },
             body: JSON.stringify({
                 messaging_product: 'whatsapp',
-                to: conversation.lead.waId,
+                to: recipientPhone,
                 type: 'text',
                 text: { body: messageText }
             })

@@ -8,8 +8,18 @@ export async function POST(req: NextRequest) {
   // 1. Obtener la sesión de forma segura
   const session = await getSession();
 
-  if (!session) {
+  if (!session || !session.tenantId) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const isDemoMode = process.env.DEMO_MODE === "true";
+  const isDemoTenant = session.tenantId === process.env.DEMO_TENANT_ID;
+
+  if (isDemoMode || isDemoTenant) {
+    return NextResponse.json(
+      { error: "Creación de propiedades deshabilitada en este entorno de demostración." },
+      { status: 403 }
+    );
   }
 
   // 2. Leer el cuerpo de la petición (solo los datos del formulario)

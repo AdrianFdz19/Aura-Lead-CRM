@@ -105,7 +105,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
         { error: "Esta propiedad es parte del catálogo demo y no puede ser modificada." },
         { status: 403 }
       );
-    }
+    } 
 
     // 3. Actualizamos la propiedad en Prisma incluyendo el arreglo de imágenes
     const propertyUpdated = await prisma.property.update({

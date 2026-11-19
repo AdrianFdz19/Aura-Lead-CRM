@@ -49,6 +49,18 @@ export async function POST(req: NextRequest) {
         if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
         const tenantId = session.tenantId;
+        const isDemoMode = process.env.DEMO_MODE === "true";
+        const isDemoTenant = tenantId === process.env.DEMO_TENANT_ID;
+
+        if (isDemoMode || isDemoTenant) {
+            return NextResponse.json(
+                {
+                    error: "La sugerencia de respuestas con IA en vivo está desactivada en la demo pública. Consulta el video demostrativo para ver este flujo en acción.",
+                    code: "LIVE_AI_DISABLED_DEMO",
+                },
+                { status: 403 }
+            );
+        }
 
         // Obtener cliente dinámico según el tenant
         const { client, model } = await getOpenAIClient(tenantId);
