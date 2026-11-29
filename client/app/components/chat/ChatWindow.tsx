@@ -13,11 +13,33 @@ interface ChatWindow {
 // Configura aquí tu video demo y el segundo exacto donde se muestra "Sugerir respuesta con IA"
 const DEMO_VIDEO_CONFIG = {
     title: "AuraLead CRM — Demo: AI Suggested Reply",
-    timestampLabel: "01:15",
-    startAtSeconds: 75,
-    // Once your video is ready, set an embed URL or use a <video src="..."> element
-    embedUrl: "", // e.g., "https://www.youtube.com/embed/YOUR_VIDEO_ID?start=75&autoplay=1"
+    timestampLabel: "01:08",
+    startAtSeconds: 68,
+    watchUrl: "https://www.youtube.com/watch?v=HL-TYyui-uQ",
 };
+
+function getYouTubeEmbedUrl(url: string, startSeconds: number): string | null {
+    if (!url) return null;
+    try {
+        const parsed = new URL(url);
+        let videoId = "";
+
+        if (parsed.hostname.includes("youtu.be")) {
+            videoId = parsed.pathname.replace("/", "");
+        } else if (parsed.pathname.startsWith("/embed/")) {
+            videoId = parsed.pathname.split("/embed/")[1]?.split("/")[0] || "";
+        } else {
+            videoId = parsed.searchParams.get("v") || "";
+        }
+
+        if (!videoId) return null;
+        return `https://www.youtube.com/embed/${videoId}?start=${Math.max(0, Math.floor(startSeconds))}&rel=0`;
+    } catch {
+        return null;
+    }
+}
+
+// The part of the video where the chat ai assistant is explained, is on minute 1 with 8 seconds.
 
 export default function ChatWindow({
     selectedChat,
@@ -33,6 +55,8 @@ export default function ChatWindow({
 
     const messages = selectedChat ? allMessages[selectedChat.id] || [] : [];
     const messagesContainerRef = useRef<HTMLDivElement>(null);
+
+    const embedUrl = getYouTubeEmbedUrl(DEMO_VIDEO_CONFIG.watchUrl, DEMO_VIDEO_CONFIG.startAtSeconds);
 
     useEffect(() => {
         if (selectedChat) {
@@ -160,8 +184,8 @@ export default function ChatWindow({
                                 >
                                     <div
                                         className={`relative max-w-[70%] px-4 py-3 rounded-2xl text-sm shadow-md ${msg.senderType === "AGENT"
-                                                ? "bg-gradient-to-br from-indigo-500 to-violet-600 text-white rounded-br-none"
-                                                : "bg-white text-slate-700 border border-slate-200/80 rounded-bl-none"
+                                            ? "bg-gradient-to-br from-indigo-500 to-violet-600 text-white rounded-br-none"
+                                            : "bg-white text-slate-700 border border-slate-200/80 rounded-bl-none"
                                             }`}
                                     >
                                         <div className="pr-8">{msg.messageText}</div>
@@ -334,15 +358,28 @@ export default function ChatWindow({
                             )}
 
                             {/* Video Player / Mockup at the Specific Timestamp */}
-                            {DEMO_VIDEO_CONFIG.embedUrl ? (
-                                <div className="aspect-video w-full rounded-xl overflow-hidden bg-slate-900 border border-slate-200">
-                                    <iframe
-                                        src={DEMO_VIDEO_CONFIG.embedUrl}
-                                        title={DEMO_VIDEO_CONFIG.title}
-                                        className="w-full h-full"
-                                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                                        allowFullScreen
-                                    />
+                            {embedUrl ? (
+                                <div className="space-y-2">
+                                    <div className="aspect-video w-full rounded-xl overflow-hidden bg-slate-900 border border-slate-200">
+                                        <iframe
+                                            src={embedUrl}
+                                            title={DEMO_VIDEO_CONFIG.title}
+                                            className="w-full h-full"
+                                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                            allowFullScreen
+                                        />
+                                    </div>
+                                    <div className="flex items-center justify-between text-xs text-slate-500">
+                                        <span>Starts at {DEMO_VIDEO_CONFIG.timestampLabel}</span>
+                                        <a
+                                            href={`${DEMO_VIDEO_CONFIG.watchUrl}&t=${DEMO_VIDEO_CONFIG.startAtSeconds}s`}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="text-indigo-600 hover:underline font-medium"
+                                        >
+                                            Open on YouTube ↗
+                                        </a>
+                                    </div>
                                 </div>
                             ) : (
                                 <div className="aspect-video w-full rounded-xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-6 flex flex-col justify-between border border-slate-800 relative overflow-hidden">

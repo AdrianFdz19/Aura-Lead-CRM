@@ -19,11 +19,31 @@ type Message = {
 // Configure your demo video and exact timestamp for the AI Assistant feature
 const DEMO_VIDEO_CONFIG = {
     title: "AuraLead CRM — Demo: AI Property Assistant",
-    timestampLabel: "02:10",
-    startAtSeconds: 130,
-    // Once your video is ready, set an embed URL or use a <video src="..."> element
-    embedUrl: "", // e.g., "https://www.youtube.com/embed/YOUR_VIDEO_ID?start=130&autoplay=1"
+    timestampLabel: "01:46",
+    startAtSeconds: 106,
+    watchUrl: "https://www.youtube.com/watch?v=HL-TYyui-uQ",
 };
+
+function getYouTubeEmbedUrl(url: string, startSeconds: number): string | null {
+    if (!url) return null;
+    try {
+        const parsed = new URL(url);
+        let videoId = "";
+
+        if (parsed.hostname.includes("youtu.be")) {
+            videoId = parsed.pathname.replace("/", "");
+        } else if (parsed.pathname.startsWith("/embed/")) {
+            videoId = parsed.pathname.split("/embed/")[1]?.split("/")[0] || "";
+        } else {
+            videoId = parsed.searchParams.get("v") || "";
+        }
+
+        if (!videoId) return null;
+        return `https://www.youtube.com/embed/${videoId}?start=${Math.max(0, Math.floor(startSeconds))}&rel=0`;
+    } catch {
+        return null;
+    }
+}
 
 const initialMessages: Message[] = [
     {
@@ -40,6 +60,11 @@ export default function ChatModal({ isOpen, onClose }: ChatModalProps) {
     const [isLoading, setIsLoading] = useState(false);
     const [showDemoVideoModal, setShowDemoVideoModal] = useState(false);
     const [demoNotice, setDemoNotice] = useState<string | null>(null);
+
+    const embedUrl = getYouTubeEmbedUrl(
+        DEMO_VIDEO_CONFIG.watchUrl,
+        DEMO_VIDEO_CONFIG.startAtSeconds
+    );
 
     useEffect(() => {
         if (!showDemoVideoModal) return;
@@ -82,7 +107,7 @@ export default function ChatModal({ isOpen, onClose }: ChatModalProps) {
             if (response.status === 403 || data?.code === "LIVE_AI_DISABLED_DEMO") {
                 setDemoNotice(
                     data?.error ||
-                        "Live AI generation is disabled in this public demo environment."
+                    "Live AI generation is disabled in this public demo environment."
                 );
                 setShowDemoVideoModal(true);
                 return;
@@ -124,11 +149,10 @@ export default function ChatModal({ isOpen, onClose }: ChatModalProps) {
                         {messages.map((m) => (
                             <div
                                 key={m.id}
-                                className={`p-3 rounded-lg max-w-[80%] ${
-                                    m.role === "user"
-                                        ? "bg-blue-600 text-white ml-auto"
-                                        : "bg-gray-100 text-gray-800"
-                                }`}
+                                className={`p-3 rounded-lg max-w-[80%] ${m.role === "user"
+                                    ? "bg-blue-600 text-white ml-auto"
+                                    : "bg-gray-100 text-gray-800"
+                                    }`}
                             >
                                 {m.content}
                             </div>
@@ -154,7 +178,7 @@ export default function ChatModal({ isOpen, onClose }: ChatModalProps) {
                 </div>
             </div>
 
-            {/* Mock Modal: AI Assistant Demo Video */}
+            {/* Modal: AI Assistant Demo Video */}
             {showDemoVideoModal && (
                 <div
                     onClick={() => setShowDemoVideoModal(false)}
@@ -207,15 +231,28 @@ export default function ChatModal({ isOpen, onClose }: ChatModalProps) {
                             )}
 
                             {/* Video Player / Mockup at the Specific Timestamp */}
-                            {DEMO_VIDEO_CONFIG.embedUrl ? (
-                                <div className="aspect-video w-full rounded-xl overflow-hidden bg-slate-900 border border-slate-200">
-                                    <iframe
-                                        src={DEMO_VIDEO_CONFIG.embedUrl}
-                                        title={DEMO_VIDEO_CONFIG.title}
-                                        className="w-full h-full"
-                                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                                        allowFullScreen
-                                    />
+                            {embedUrl ? (
+                                <div className="space-y-2">
+                                    <div className="aspect-video w-full rounded-xl overflow-hidden bg-slate-900 border border-slate-200">
+                                        <iframe
+                                            src={embedUrl}
+                                            title={DEMO_VIDEO_CONFIG.title}
+                                            className="w-full h-full"
+                                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                            allowFullScreen
+                                        />
+                                    </div>
+                                    <div className="flex items-center justify-between text-xs text-slate-500">
+                                        <span>Starts at {DEMO_VIDEO_CONFIG.timestampLabel}</span>
+                                        <a
+                                            href={`${DEMO_VIDEO_CONFIG.watchUrl}&t=${DEMO_VIDEO_CONFIG.startAtSeconds}s`}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="text-blue-600 hover:underline font-medium"
+                                        >
+                                            Open on YouTube ↗
+                                        </a>
+                                    </div>
                                 </div>
                             ) : (
                                 <div className="aspect-video w-full rounded-xl bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 text-white p-6 flex flex-col justify-between border border-slate-800 relative overflow-hidden">

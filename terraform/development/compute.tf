@@ -29,7 +29,8 @@ resource "aws_ecs_task_definition" "app" {
       # SOLO VALORES ESTÁTICOS EN TEXTO PLANO (value):
       environment = [
         { name = "NODE_ENV", value = "development" },
-        { name = "NEXT_PUBLIC_URL", value = "/" }
+        { name = "NEXT_PUBLIC_URL", value = "/" },
+        { name = "DEMO_MODE", value = "true" },
       ],
 
       # TODO LO QUE VIENE DE PARAMETER STORE USANDO ARNs (valueFrom):

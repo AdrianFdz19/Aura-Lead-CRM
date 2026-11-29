@@ -291,7 +291,7 @@ export default function RegisterPage() {
     }>
       {/* For public production, set isDemoLocked to true. 
           If you want to allow real client registration later, set it to false. */}
-      <RegisterForm isDemoLocked={true} />
+      <RegisterForm isDemoLocked={false} />
     </Suspense>
   );
 }

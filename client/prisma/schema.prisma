@@ -106,7 +106,7 @@ enum LeadPriority {
 
 model Lead {
   id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  waId           String       @unique @map("wa_id")
+  waId           String       @unique @map("wa_id") /* asdfasdf */
   tenantId       String       @map("tenant_id") @db.Uuid
   assignedToId   String?      @map("assigned_to_id") @db.Uuid
   name           String       @db.VarChar(255)

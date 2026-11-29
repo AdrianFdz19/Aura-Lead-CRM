@@ -1,15 +1,66 @@
-aws/
-terraform.tfstate
-terraform.tfstate.backup
-*.tfvars
-/terraform/production
-
-# Generic credentials
-*.pem
-*.key
-*.cer
-
-# Environment variables
+# ==========================================
+# Environment & Secrets
+# ==========================================
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+*.cer
+*.p12
+*.pfx
+
+# ==========================================
+# Terraform & Infrastructure
+# ==========================================
+aws/
+terraform.tfstate
+terraform.tfstate.*
+terraform.tfstate.backup
+*.tfvars
+*.tfvars.json
+.terraform/
+.terraform.lock.hcl
+/terraform/production
+crash.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# ==========================================
+# Dependencies & Build Artifacts
+# ==========================================
+node_modules/
+.next/
+out/
+build/
+dist/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# Prisma generated client (si se genera en build)
+# Descomenta solo si no versionas tu carpeta generada:
+# app/generated/prisma/
+
+# ==========================================
+# Logs & Runtime
+# ==========================================
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.log
+
+# ==========================================
+# OS & Editors
+# ==========================================
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.swp
+*.swo
