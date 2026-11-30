@@ -14,7 +14,7 @@ const prisma =
     adapter, 
   }); 
 
-console.log("Modelos en el cliente:", Object.keys(prisma).filter(k => !k.startsWith('_')));
+/* console.log("Modelos en el cliente:", Object.keys(prisma).filter(k => !k.startsWith('_'))); */
 
 if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma; 
 

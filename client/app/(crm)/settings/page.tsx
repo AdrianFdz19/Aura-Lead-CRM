@@ -49,7 +49,7 @@ export default function TenantSettings() {
 
 				const data = await response.json();
 
-				console.log('Datos del tenant obtenidos:', data);
+				/* console.log('Datos del tenant obtenidos:', data); */
 				setTenantName(data.name);
 				setOpenaiKey('');
 				setSelectedModel('gpt-4o-mini');

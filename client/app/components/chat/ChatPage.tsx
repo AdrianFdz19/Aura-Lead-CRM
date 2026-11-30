@@ -27,7 +27,7 @@ export default function ChatPage({ tenantId }: { tenantId: string }) {
             fetch('/api/conversations')
                 .then(res => res.json())
                 .then(data => {
-                    console.log("Datos recibidos de API:", data);
+                    /* console.log("Datos recibidos de API:", data); */
                     setConversations(data); // <--- ESTO GUARDARÁ LOS DATOS EN EL STORE
                 });
         }

@@ -18,51 +18,34 @@ model Tenant {
   conversations   Conversation[]
   leads           Lead[]
   products        Product[]
+  properties      Property[]
   tasks           Task[]
+  tenantLlmConfig TenantLlmConfig?
   users           User[]
   whatsappConfig  WhatsappConfig?
-  properties      Property[]
-  tenantLlmConfig TenantLlmConfig?
 
   @@map("tenants")
 }
 
-enum PropertyStatus {
-  AVAILABLE
-  OCCUPIED
-  PENDING
-}
-
-enum PropertyType {
-  HOUSE
-  APARTMENT
-  LAND
-}
-
 model Property {
-  id          String       @id @default(uuid())
+  id          String                 @id @default(uuid())
   title       String
   description String
   price       Decimal
   location    String
-  images      String[]     @default([])
-  type        PropertyType @default(HOUSE)
+  images      String[]               @default([])
+  status      PropertyStatus         @default(AVAILABLE)
+  leads       Int                    @default(0)
+  commission  Decimal                @default(0)
+  embedding   Unsupported("vector")?
+  tenantId    String                 @map("tenant_id") @db.Uuid
+  createdAt   DateTime               @default(now())
+  type        PropertyType           @default(HOUSE)
+  isProtected Boolean                @default(false) @map("is_protected")
+  tenant      Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
-  // Nuevos campos
-  status     PropertyStatus @default(AVAILABLE)
-  leads      Int            @default(0)
-  commission Decimal        @default(0)
-
-  embedding Unsupported("vector(1536)")?
-
-  isProtected Boolean @default(false) @map("is_protected")
-
-  tenantId  String   @map("tenant_id") @db.Uuid
-  createdAt DateTime @default(now())
-
-  // Si borras el Tenant, las propiedades se eliminan
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-
+  @@index([tenantId, createdAt(sort: Desc)], map: "properties_tenant_id_created_at_idx")
+  @@index([tenantId, status, type])
   @@map("properties")
 }
 
@@ -70,100 +53,82 @@ model User {
   id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenantId      String    @map("tenant_id") @db.Uuid
   name          String    @db.VarChar(255)
-  avatar        String?
   email         String    @unique @db.VarChar(255)
-  phone         String?   @db.VarChar(50)
   passwordHash  String    @map("password_hash")
   role          Role      @default(AGENT)
   isActive      Boolean   @default(true) @map("is_active")
   createdAt     DateTime  @default(now()) @map("created_at")
+  phone         String?   @db.VarChar(50)
+  avatar        String?
   assignedLeads Lead[]    @relation("LeadAssignment")
   sentMessages  Message[]
   tasks         Task[]
+  tenant        Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
-  // Al borrar Tenant, se eliminan los usuarios
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-
+  @@index([tenantId, isActive])
   @@map("users")
 }
 
-model Subscription {
-  id               String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId         String  @unique @map("tenant_id") @db.Uuid
-  plan             String
-  status           String
-  stripeCustomerId String?
-
-  // Al borrar Tenant, se elimina su suscripción
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-}
-
-enum LeadPriority {
-  HOT
-  WARM
-  COLD
-}
-
 model Lead {
-  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  waId           String       @unique @map("wa_id") /* asdfasdf */
-  tenantId       String       @map("tenant_id") @db.Uuid
-  assignedToId   String?      @map("assigned_to_id") @db.Uuid
-  name           String       @db.VarChar(255)
-  email          String?      @db.VarChar(255)
-  phone          String?      @db.VarChar(50)
-  status         String       @default("nuevo") @db.VarChar(50)
-  priority       LeadPriority @default(WARM)
-  lastMessage    String?      @map("last_message") @db.Text
-  customMetadata Json         @default("{}") @map("custom_metadata")
-  createdAt      DateTime     @default(now()) @map("created_at")
-  updatedAt      DateTime     @default(now()) @updatedAt @map("updated_at")
+  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String         @map("tenant_id") @db.Uuid
+  assignedToId   String?        @map("assigned_to_id") @db.Uuid
+  name           String         @db.VarChar(255)
+  email          String?        @db.VarChar(255)
+  phone          String?        @db.VarChar(50)
+  status         String         @default("nuevo") @db.VarChar(50)
+  customMetadata Json           @default("{}") @map("custom_metadata")
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @default(now()) @updatedAt @map("updated_at")
+  waId           String         @unique @map("wa_id") @db.VarChar(100)
+  lastMessage    String?        @map("last_message")
+  priority       LeadPriority   @default(WARM)
+  isProtected    Boolean        @default(false) @map("is_protected")
+  conversations  Conversation?
+  interests      LeadInterest[]
+  assignedTo     User?          @relation("LeadAssignment", fields: [assignedToId], references: [id])
+  tenant         Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tasks          Task[]
 
-  isProtected   Boolean        @default(false) @map("is_protected")
-  // Al borrar un Lead, se borran sus conversaciones, intereses y tareas asociadas
-  conversations Conversation[]
-  interests     LeadInterest[]
-  tasks         Task[]
-
-  assignedTo User?  @relation("LeadAssignment", fields: [assignedToId], references: [id], onDelete: SetNull)
-  tenant     Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-
+  @@unique([tenantId, waId])
+  @@index([tenantId, createdAt(sort: Desc)])
+  @@index([tenantId, priority, status])
+  @@index([tenantId, assignedToId])
   @@map("leads")
 }
 
 model Conversation {
-  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId      String   @map("tenant_id") @db.Uuid
-  leadId        String   @unique @map("lead_id") @db.Uuid
-  isOpen        Boolean  @default(true) @map("is_open")
-  lastMessageAt DateTime @default(now()) @map("last_message_at")
-  createdAt     DateTime @default(now()) @map("created_at")
-  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at")
-  // Si borras el Lead o el Tenant, la conversación desaparece
-  lead          Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
-  tenant        Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  leadId        String    @unique @map("lead_id") @db.Uuid
+  isOpen        Boolean   @default(true) @map("is_open")
+  lastMessageAt DateTime  @default(now()) @map("last_message_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at")
+  lead          Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  tenant        Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  messages      Message[]
 
-  // Si borras la conversación, se borran los mensajes
-  messages Message[]
-
+  @@index([tenantId, isOpen, lastMessageAt(sort: Desc)])
   @@map("conversations")
 }
 
 model Message {
-  id             String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId       String     @map("tenant_id") @db.Uuid
-  conversationId String     @map("conversation_id") @db.Uuid
-  senderType     SenderType @map("sender_type")
-  senderId       String?    @map("sender_id") @db.Uuid
-  messageText    String     @map("message_text")
-  metaMessageId  String?    @unique @map("meta_message_id")
-  status         String     @default("sent")
-  isProtected    Boolean    @default(false) @map("is_protected")
-  createdAt      DateTime   @default(now()) @map("created_at")
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String       @map("tenant_id") @db.Uuid
+  conversationId String       @map("conversation_id") @db.Uuid
+  senderType     SenderType   @map("sender_type")
+  senderId       String?      @map("sender_id") @db.Uuid
+  messageText    String       @map("message_text")
+  metaMessageId  String?      @unique @map("meta_message_id")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  status         String       @default("sent")
+  isProtected    Boolean      @default(false) @map("is_protected")
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         User?        @relation(fields: [senderId], references: [id])
 
-  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  sender       User?        @relation(fields: [senderId], references: [id], onDelete: SetNull)
-
+  @@index([conversationId, createdAt])
+  @@index([tenantId, createdAt(sort: Desc)])
   @@map("messages")
 }
 
@@ -178,18 +143,16 @@ model WhatsappConfig {
   phoneNumber          String   @map("phone_number")
   tenant               Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
-  @@index([tenantId])
   @@map("whatsapp_configs")
 }
 
 model TenantLlmConfig {
   id              String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId        String @unique @map("tenant_id") @db.Uuid // <--- @unique fuerza que solo haya 1 por tenant
+  tenantId        String @unique @map("tenant_id") @db.Uuid
   provider        String @db.VarChar(50)
   modelName       String @map("model_name") @db.VarChar(100)
-  apiKeyEncrypted String @map("api_key_encrypted") @db.Text
-
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  apiKeyEncrypted String @map("api_key_encrypted")
+  tenant          Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@map("tenant_llm_configs")
 }
@@ -207,6 +170,7 @@ model Product {
   interests      LeadInterest[]
   tenant         Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
+  @@index([tenantId, status])
   @@map("products")
 }
 
@@ -215,11 +179,11 @@ model LeadInterest {
   leadId    String   @map("lead_id") @db.Uuid
   productId String   @map("product_id") @db.Uuid
   createdAt DateTime @default(now()) @map("created_at")
+  lead      Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
 
-  // Si borras Lead o Producto, el interés ya no tiene sentido
-  lead    Lead    @relation(fields: [leadId], references: [id], onDelete: Cascade)
-  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
-
+  @@unique([leadId, productId])
+  @@index([productId])
   @@map("lead_interests")
 }
 
@@ -233,12 +197,22 @@ model Task {
   dueDate      DateTime? @map("due_date")
   isCompleted  Boolean   @default(false) @map("is_completed")
   createdAt    DateTime  @default(now()) @map("created_at")
+  assignedTo   User      @relation(fields: [assignedToId], references: [id], onDelete: Cascade)
+  lead         Lead?     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  tenant       Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
-  assignedTo User   @relation(fields: [assignedToId], references: [id], onDelete: Cascade)
-  lead       Lead?  @relation(fields: [leadId], references: [id], onDelete: Cascade)
-  tenant     Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-
+  @@index([tenantId, assignedToId, isCompleted, dueDate])
+  @@index([leadId])
   @@map("tasks")
+}
+
+model Subscription {
+  id               String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId         String  @unique @map("tenant_id") @db.Uuid
+  plan             String
+  status           String
+  stripeCustomerId String?
+  tenants          Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 }
 
 enum Role {
@@ -250,4 +224,22 @@ enum SenderType {
   LEAD
   AGENT
   SYSTEM
+}
+
+enum LeadPriority {
+  HOT
+  WARM
+  COLD
+}
+
+enum PropertyStatus {
+  AVAILABLE
+  OCCUPIED
+  PENDING
+}
+
+enum PropertyType {
+  HOUSE
+  APARTMENT
+  LAND
 }

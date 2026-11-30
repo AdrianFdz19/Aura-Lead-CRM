@@ -18,7 +18,7 @@ export default async function Dashboard() {
 
   // Obtenemos los datos reales
   const properties = await getPropertiesByTenant(session.tenantId);
-  console.log(properties);
+  /* console.log(properties); */
 
   // Opcional: Generar URLs firmadas para las imágenes
   const propertiesWithImages = await Promise.all(properties.map(async (p) => ({
