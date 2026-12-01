@@ -47,6 +47,7 @@ model Property {
 
   @@index([tenantId, createdAt(sort: Desc)], map: "properties_tenant_id_created_at_idx")
   @@index([tenantId, status, type])
+  @@index([tenantId, price, id])
   @@map("properties")
 }
 
