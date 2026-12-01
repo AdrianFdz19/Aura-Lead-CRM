@@ -2,62 +2,80 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { jwtVerify } from 'jose';
 
+const SESSION_COOKIE = 'session';
+const REFRESH_COOKIE = 'refresh_session';
+
+function isProtectedRoute(pathname: string) {
+  return (
+    pathname === '/' ||
+    pathname.startsWith('/dashboard') ||
+    pathname.startsWith('/checkout')
+  );
+}
+
+function redirectToLogin(request: NextRequest, clearCookies = false) {
+  const response = NextResponse.redirect(new URL('/auth/login', request.url));
+
+  if (clearCookies) {
+    const clearOpts = {
+      httpOnly: true,
+      sameSite: 'lax' as const,
+      secure: process.env.NODE_ENV === 'production',
+      path: '/',
+      maxAge: 0,
+    };
+    response.cookies.set(SESSION_COOKIE, '', clearOpts);
+    response.cookies.set(REFRESH_COOKIE, '', clearOpts);
+  }
+
+  return response;
+}
+
 export async function proxy(request: NextRequest) {
-  const token = request.cookies.get('session')?.value;
+  const token = request.cookies.get(SESSION_COOKIE)?.value;
+  const hasRefreshCookie = Boolean(request.cookies.get(REFRESH_COOKIE)?.value);
   const { pathname } = request.nextUrl;
 
-  // 1. Si NO hay token, proteger todas las rutas privadas de la app
+  // 1. No access session cookie present
   if (!token) {
-    // Si intenta entrar a la raíz '/', lo mandamos al login
-    if (pathname === '/') {
-      return NextResponse.redirect(new URL('/login', request.url));
+    if (isProtectedRoute(pathname)) {
+      // If a refresh_session cookie exists, let /auth/refresh trigger POST /api/auth/refresh
+      if (hasRefreshCookie && pathname !== '/auth/login') {
+        const refreshUrl = new URL('/auth/refresh', request.url);
+        refreshUrl.searchParams.set('next', pathname);
+        return NextResponse.redirect(refreshUrl);
+      }
+
+      return redirectToLogin(request, false);
     }
 
-    if (
-      pathname.startsWith('/dashboard') ||
-      pathname.startsWith('/checkout') ||
-      pathname.startsWith('/auth/refresh')
-    ) {
-      return NextResponse.redirect(new URL('/login', request.url));
-    }
     return NextResponse.next();
   }
 
-  // 2. Si SÍ hay token, verificar la autenticidad e integridad del JWT
+  // 2. Session cookie present: verify signature & expiration
   try {
     const secret = new TextEncoder().encode(process.env.JWT_SECRET);
     await jwtVerify(token, secret);
 
-    // Si un usuario autenticado entra a la raíz '/', lo mandamos directo a /dashboard
-    if (pathname === '/') {
-      return NextResponse.redirect(new URL('/dashboard', request.url));
-    }
-
-    // Si ya está autenticado e intenta forzar la entrada a login o registro:
-    if (pathname === '/login' || pathname === '/register') {
-      // Lo mandamos siempre a /dashboard.
-      // El layout de (crm) decidirá en tiempo real con Prisma si se queda ahí o va a /checkout.
+    if (pathname === '/' || pathname === '/auth/login' || pathname === '/auth/register') {
       return NextResponse.redirect(new URL('/dashboard', request.url));
     }
 
     return NextResponse.next();
-  } catch (error) {
-    // Si el token fue manipulado, es inválido o expiró: limpiamos la cookie dañada y mandamos a login
-    const response = NextResponse.redirect(new URL('/login', request.url));
-    response.cookies.delete('session');
-    return response;
+  } catch {
+    // Session JWT expired or invalid: try silent refresh if refresh_session exists
+    if (hasRefreshCookie && isProtectedRoute(pathname)) {
+      const refreshUrl = new URL('/auth/refresh', request.url);
+      refreshUrl.searchParams.set('next', pathname);
+      return NextResponse.redirect(refreshUrl);
+    }
+
+    return redirectToLogin(request, true);
   }
 }
 
 export const config = {
-  // Las rutas que el middleware debe interceptar obligatoriamente
   matcher: [
-    /*
-     * Coincide con todas las rutas excepto las que comienzan con:
-     * - _next/static (archivos estáticos)
-     * - _next/image (optimización de imágenes)
-     * - favicon.ico (archivo de favicon)
-     */
     '/((?!_next/static|_next/image|favicon.ico|api/auth/.*|api/webhooks/.*).*)',
   ],
 };

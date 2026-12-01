@@ -5,9 +5,12 @@ import { useState } from 'react';
 export default function LoginPage() {
   const [formData, setFormData] = useState({ email: '', password: '' });
   const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const handleLogin = async (credentials: { email: string; password: string }) => {
     setLoading(true);
+    setErrorMessage(null);
+
     try {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
@@ -15,14 +18,18 @@ export default function LoginPage() {
         headers: { 'Content-Type': 'application/json' },
       });
 
+      const data = await res.json().catch(() => null);
+
       if (res.ok) {
-        window.location.href = '/dashboard'; // El middleware decidirá a dónde ir
-      } else {
-        alert("Credenciales incorrectas");
-        setLoading(false);
+        window.location.href = '/dashboard';
+        return;
       }
+
+      setErrorMessage(data?.error || 'Invalid email or password.');
+      setLoading(false);
     } catch (error) {
       console.error(error);
+      setErrorMessage('Network error. Please try again.');
       setLoading(false);
     }
   };
@@ -65,6 +72,12 @@ export default function LoginPage() {
           <span className="px-3 text-xs text-slate-400 uppercase tracking-wider">or sign in manually</span>
           <div className="flex-grow border-t border-slate-200"></div>
         </div>
+
+        {errorMessage && (
+          <div className="mb-4 rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-xs font-medium text-red-700">
+            {errorMessage}
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-5">
           {/* Email Field */}

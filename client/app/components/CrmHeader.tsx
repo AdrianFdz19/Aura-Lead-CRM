@@ -23,7 +23,7 @@ export default function CrmHeader({ onOpenChat }: { onOpenChat: () => void }) {
   const handleLogout = async () => {
     useStore.getState().reset();
     await fetch('/api/auth/logout', { method: 'POST' });
-    window.location.href = '/login';
+    window.location.href = '/auth/login';
   };
 
   return (
