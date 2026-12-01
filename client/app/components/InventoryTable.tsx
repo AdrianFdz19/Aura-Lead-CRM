@@ -64,10 +64,6 @@ export default function InventoryClient({ tenantId }: InventoryTable) {
         fetchInitialProperties();
     }, []); // El array vacío asegura que se ejecute solo una vez al montar.
 
-    useEffect(() => {
-        if (properties.length > 0) console.log(properties);
-    }, [properties]);
-
     // 2. useEffect para la búsqueda (debounce)
     useEffect(() => {
         // Debounce: Espera 500ms después de que el usuario deja de escribir

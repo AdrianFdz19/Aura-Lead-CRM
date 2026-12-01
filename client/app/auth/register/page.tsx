@@ -267,7 +267,7 @@ function RegisterForm({ isDemoLocked = false }: RegisterFormProps) {
 
           {/* Link to Login Page */}
           <p className="text-sm text-center text-slate-600 mt-6">
-            Already have an account? <a href="/login" className="text-blue-600 font-semibold hover:underline">Sign in</a>
+            Already have an account? <a href="/auth/login" className="text-blue-600 font-semibold hover:underline">Sign in</a>
           </p>
 
           {/* Mobile copyright note */}
