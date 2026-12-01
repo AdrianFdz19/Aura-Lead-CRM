@@ -2,6 +2,7 @@ import { getSession } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import bcrypt from "bcryptjs";
+import { getPublicUrl } from "@/lib/s3";
 
 export async function PATCH(
     request: NextRequest,
@@ -16,7 +17,7 @@ export async function PATCH(
 
     const tenantId = session?.tenantId;
 
-    // Lista de IDs de tus tenants demo (puedes guardarlo en una variable de entorno)
+    // Lista de IDs de tus tenants demo
     const DEMO_TENANTS = [process.env.DEMO_TENANT_ID];
 
     if (DEMO_TENANTS.includes(tenantId)) {
@@ -29,9 +30,28 @@ export async function PATCH(
     try {
         const { id: userId } = await params;
 
-        // Validar que el usuario en sesión solo pueda editar su propio perfil
-        if (session.userId !== userId) {
+        const isAdmin = session.role === 'ADMIN';
+        const isSelf = session.userId === userId;
+
+        // Un ADMIN puede editar usuarios de su mismo tenant; un no-admin solo su propio perfil
+        if (!isAdmin && !isSelf) {
             return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+        }
+
+        // Verificar que el usuario objetivo exista y pertenezca al mismo tenant
+        const targetUser = await prisma.user.findFirst({
+            where: {
+                id: userId,
+                tenantId: session.tenantId,
+            },
+            select: {
+                id: true,
+                passwordHash: true,
+            },
+        });
+
+        if (!targetUser) {
+            return NextResponse.json({ error: 'Usuario no encontrado.' }, { status: 404 });
         }
 
         const body = await request.json();
@@ -53,18 +73,12 @@ export async function PATCH(
                 );
             }
 
-            // Buscar al usuario en la BD seleccionando 'passwordHash'
-            const existingUser = await prisma.user.findUnique({
-                where: { id: userId },
-                select: { passwordHash: true }
-            });
-
-            if (!existingUser || !existingUser.passwordHash) {
+            if (!targetUser.passwordHash) {
                 return NextResponse.json({ error: 'Usuario no encontrado.' }, { status: 404 });
             }
 
             // Verificar si la contraseña actual coincide con el hash guardado
-            const isPasswordValid = await bcrypt.compare(currentPassword, existingUser.passwordHash);
+            const isPasswordValid = await bcrypt.compare(currentPassword, targetUser.passwordHash);
 
             if (!isPasswordValid) {
                 return NextResponse.json(
@@ -93,9 +107,23 @@ export async function PATCH(
             }
         });
 
+        let avatarUrl: string | null = null;
+        if (updatedUser.avatar) {
+            try {
+                avatarUrl = await getPublicUrl(updatedUser.avatar);
+            } catch (err) {
+                console.error(`Error getting public url for user ${updatedUser.id}:`, err);
+            }
+        }
+
+        const userWithAvatar = {
+            ...updatedUser,
+            avatar: avatarUrl,
+        };
+
         return NextResponse.json({
             message: 'Perfil actualizado exitosamente',
-            user: updatedUser
+            user: userWithAvatar
         }, { status: 200 });
 
     } catch (error: any) {

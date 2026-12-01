@@ -71,24 +71,33 @@ export default function AddAgentForm({ onClose }: AddAgentFormProps) {
                         const { uploadUrl, fileKey } = await uploadRes.json();
 
                         // Subir el archivo binario a S3
-                        await fetch(uploadUrl, {
+                        const putRes = await fetch(uploadUrl, {
                             method: 'PUT',
+                            headers: {
+                                'Content-Type': selectedFile.type,
+                            },
                             body: selectedFile
                         });
 
-                        // 4. Actualizar el registro del usuario con la key de la imagen
-                        const patchRes = await fetch(`/api/users/${userId}`, {
-                            method: 'PATCH',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                                avatar: fileKey
-                            })
-                        });
+                        if (putRes.ok) {
+                            // 4. Actualizar el registro del usuario con la key de la imagen
+                            const patchRes = await fetch(`/api/users/${userId}`, {
+                                method: 'PATCH',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                    avatar: fileKey
+                                })
+                            });
 
-                        if (patchRes.ok) {
-                            const finalUserData: TeamUser = await patchRes.json();
-                            // 5. Reemplazamos el agente en el store con la versión final que incluye el avatar
-                            updateAgent(finalUserData);
+                            if (patchRes.ok) {
+                                const { user }: { user: TeamUser } = await patchRes.json();
+                                // 5. Reemplazamos el agente en el store con la versión final que incluye el avatar (URL pública)
+                                updateAgent(user);
+                            } else {
+                                console.error('Failed to update user avatar:', await patchRes.text());
+                            }
+                        } else {
+                            console.error('Failed to upload image to S3:', putRes.status);
                         }
                     }
                 }
