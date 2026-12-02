@@ -1,13 +1,14 @@
 'use client';
+
 import { useState, useRef, useEffect } from 'react';
-import { Bell, Bot, LogOut, User, ChevronDown, Settings } from 'lucide-react';
+import { Bot, LogOut, User, ChevronDown, Settings } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { getInitials } from '../utils/getInitials';
 
 export default function CrmHeader({ onOpenChat }: { onOpenChat: () => void }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
-  const currentUser = useStore(state => state.currentUser);
+  const currentUser = useStore((state) => state.currentUser);
 
   // Cerrar el menú si se hace click fuera
   useEffect(() => {
@@ -27,71 +28,76 @@ export default function CrmHeader({ onOpenChat }: { onOpenChat: () => void }) {
   };
 
   return (
-    <header className="h-16 bg-white shadow-sm flex items-center justify-between px-8 z-50">
-      <div className="flex items-center gap-4">
+    <header className="h-14 bg-white border-b border-zinc-200/90 flex items-center justify-between px-6 z-20 shrink-0">
+      <div className="flex items-center gap-3">
         <button
+          type="button"
           onClick={onOpenChat}
-          className="group relative inline-flex items-center gap-2.5 px-4 py-2 bg-gradient-to-r from-indigo-600 to-violet-600 text-white rounded-xl text-sm font-semibold shadow-sm hover:shadow-indigo-500/25 hover:from-indigo-500 hover:to-violet-500 active:scale-95 transition-all duration-200"
+          className="inline-flex items-center gap-2 px-3 py-1.5 bg-white border border-zinc-200/90 text-zinc-700 hover:text-zinc-900 hover:bg-zinc-50 rounded-md text-xs font-medium shadow-[0_1px_1px_rgba(0,0,0,0.03)] active:bg-zinc-100 transition-colors cursor-pointer"
         >
-          {/* Contenedor del icono con un ligero efecto de pulso o rotación al hacer hover */}
-          <div className="p-1 bg-white/10 rounded-lg group-hover:rotate-12 transition-transform duration-300">
-            <Bot size={18} className="text-indigo-100" />
-          </div>
-
+          <Bot size={15} strokeWidth={1.75} className="text-zinc-500" />
           <span>AI Assistant</span>
-
-          {/* Pequeño indicador de destello para darle vida */}
-          <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-indigo-300"></span>
-          </span>
         </button>
       </div>
 
       {/* Contenedor del Perfil con Dropdown */}
       <div className="relative" ref={menuRef}>
-        <div
-          className="flex items-center gap-3 cursor-pointer hover:bg-slate-50 p-1 rounded-lg transition-colors"
+        <button
+          type="button"
           onClick={() => setIsMenuOpen(!isMenuOpen)}
+          className="flex items-center gap-2.5 cursor-pointer hover:bg-zinc-50 px-2 py-1 rounded-md transition-colors"
         >
-          <div className="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600 font-bold text-xs uppercase shrink-0">
+          <div className="w-7 h-7 rounded-md bg-zinc-100 border border-zinc-200 flex items-center justify-center text-zinc-700 font-semibold text-xs uppercase shrink-0">
             {currentUser ? getInitials(currentUser.name) : '??'}
           </div>
 
           {/* Oculto en móvil, visible en md en adelante */}
-          <div className="hidden md:flex items-center gap-2">
-            <div>
-              <p className="text-sm font-semibold text-slate-800 leading-none">{currentUser?.name || 'Cargando...'}</p>
-              <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold mt-1">{currentUser?.role}</p>
+          <div className="hidden md:flex items-center gap-2 text-left">
+            <div className="leading-tight">
+              <p className="text-xs font-medium text-zinc-900">
+                {currentUser?.name || 'Cargando...'}
+              </p>
+              <p className="text-[10px] uppercase tracking-wider text-zinc-400 font-medium mt-0.5">
+                {currentUser?.role}
+              </p>
             </div>
-            <ChevronDown size={14} className="text-slate-400" />
+            <ChevronDown size={13} className="text-zinc-400" />
           </div>
-        </div>
+        </button>
 
-        {/* Modal Dropdown (Se abre igual al tocar el avatar en móvil o hacer clic en desktop) */}
+        {/* Menú Dropdown sobrio */}
         {isMenuOpen && (
-          <div className="absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-xl border border-slate-100 py-2 animate-in fade-in zoom-in-95 duration-200">
+          <div className="absolute right-0 mt-1.5 w-48 bg-white rounded-md shadow-[0_4px_12px_rgba(0,0,0,0.08)] border border-zinc-200/90 py-1 z-30">
             <button
-              onClick={() => window.location.href = '/profile'}
-              className="flex items-center gap-3 w-full px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 transition-colors"
+              type="button"
+              onClick={() => {
+                setIsMenuOpen(false);
+                window.location.href = '/profile';
+              }}
+              className="flex items-center gap-2.5 w-full px-3 py-1.5 text-xs text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900 transition-colors cursor-pointer"
             >
-              <User size={16} />
-              Profile
+              <User size={14} strokeWidth={1.75} className="text-zinc-500" />
+              <span>Profile</span>
             </button>
             <button
-              onClick={() => window.location.href = '/settings'}
-              className="flex items-center gap-3 w-full px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 transition-colors"
+              type="button"
+              onClick={() => {
+                setIsMenuOpen(false);
+                window.location.href = '/settings';
+              }}
+              className="flex items-center gap-2.5 w-full px-3 py-1.5 text-xs text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900 transition-colors cursor-pointer"
             >
-              <Settings size={16} />
-              Settings
+              <Settings size={14} strokeWidth={1.75} className="text-zinc-500" />
+              <span>Settings</span>
             </button>
-            <div className="border-t border-slate-100 my-1" />
+            <div className="border-t border-zinc-100 my-1" />
             <button
+              type="button"
               onClick={handleLogout}
-              className="flex items-center gap-3 w-full px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors"
+              className="flex items-center gap-2.5 w-full px-3 py-1.5 text-xs text-red-600 hover:bg-red-50/70 transition-colors cursor-pointer"
             >
-              <LogOut size={16} />
-              Logout
+              <LogOut size={14} strokeWidth={1.75} />
+              <span>Logout</span>
             </button>
           </div>
         )}

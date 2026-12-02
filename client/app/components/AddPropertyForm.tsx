@@ -1,0 +1,462 @@
+// components/properties/AddPropertyForm.tsx
+"use client";
+
+import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  Building2,
+  Check,
+  DollarSign,
+  Image as ImageIcon,
+  MapPin,
+  Plus,
+  Upload,
+  X,
+} from "lucide-react";
+import FormField from "@/components/ui/FormField";
+
+interface PhotoPreview {
+  name: string;
+  url: string;
+}
+
+export default function AddPropertyForm() {
+  const [form, setForm] = useState({
+    title: "",
+    operation: "sale",
+    propertyType: "apartment",
+    status: "available",
+    price: "",
+    currency: "MXN",
+    address: "",
+    neighborhood: "",
+    city: "",
+    bedrooms: "2",
+    bathrooms: "2",
+    parking: "1",
+    areaSqm: "",
+    description: "",
+  });
+
+  const [photos, setPhotos] = useState<PhotoPreview[]>([]);
+  const photosRef = useRef<PhotoPreview[]>([]);
+
+  useEffect(() => {
+    photosRef.current = photos;
+  }, [photos]);
+
+  useEffect(() => {
+    return () => {
+      photosRef.current.forEach((p) => URL.revokeObjectURL(p.url));
+    };
+  }, []);
+
+  const handleChange = (
+    e: React.ChangeEvent<
+      HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+    >
+  ) => {
+    const { name, value } = e.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handlePhotos = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    const mapped = files.map((file) => ({
+      name: file.name,
+      url: URL.createObjectURL(file),
+    }));
+    setPhotos((prev) => [...prev, ...mapped]);
+    e.target.value = "";
+  };
+
+  const removePhoto = (index: number) => {
+    setPhotos((prev) => {
+      const target = prev[index];
+      if (target) URL.revokeObjectURL(target.url);
+      return prev.filter((_, i) => i !== index);
+    });
+  };
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    console.log("Payload:", { ...form, photos });
+  };
+
+  return (
+    <div className="max-w-7xl mx-auto pb-6 sm:pb-0">
+      {/* Encabezado: en móvil se apila para dar espacio a los botones a ancho completo */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 pb-5">
+        <div className="flex items-center gap-3">
+          <Link
+            href="/properties"
+            aria-label="Volver a propiedades"
+            className="p-1.5 rounded-md bg-white border border-zinc-200/90 text-zinc-600 hover:text-zinc-900 hover:bg-zinc-50 transition shrink-0"
+          >
+            <ArrowLeft className="w-4 h-4" />
+          </Link>
+          <div>
+            <h1 className="text-lg font-semibold tracking-tight text-zinc-900">
+              Nueva propiedad
+            </h1>
+            <p className="text-xs text-zinc-500">
+              Agrega un inmueble al inventario.
+            </p>
+          </div>
+        </div>
+
+        {/* Botones: columna a ancho completo en móvil; fila compacta en sm+ */}
+        <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
+          <Link
+            href="/properties"
+            className="w-full sm:w-auto inline-flex items-center justify-center px-3.5 py-2 sm:py-1.5 text-xs font-medium text-zinc-700 bg-white border border-zinc-300/90 rounded-md hover:bg-zinc-50 transition text-center"
+          >
+            Cancelar
+          </Link>
+          <button
+            type="submit"
+            form="property-form"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:py-1.5 text-xs font-medium text-white bg-zinc-900 hover:bg-zinc-800 rounded-md transition cursor-pointer"
+          >
+            <Check className="w-3.5 h-3.5" />
+            <span>Guardar propiedad</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Grid desktop: Formulario izquierda + Vista previa derecha */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <form
+          id="property-form"
+          onSubmit={handleSubmit}
+          className="lg:col-span-8 bg-white rounded-lg border border-zinc-200/80 shadow-[0_1px_3px_rgba(0,0,0,0.08),0_1px_2px_rgba(0,0,0,0.04)] divide-y divide-zinc-200/80"
+        >
+          {/* Esenciales */}
+          <section className="p-5 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-sm font-semibold text-zinc-900">
+                Información esencial
+              </h2>
+              <div className="inline-flex p-0.5 bg-zinc-100 border border-zinc-200/80 rounded-md">
+                {(
+                  [
+                    { id: "sale", label: "Venta" },
+                    { id: "rent", label: "Renta" },
+                  ] as const
+                ).map((op) => (
+                  <button
+                    key={op.id}
+                    type="button"
+                    onClick={() => setForm((p) => ({ ...p, operation: op.id }))}
+                    className={`px-3 py-1 text-xs font-medium rounded-[5px] transition cursor-pointer ${
+                      form.operation === op.id
+                        ? "bg-white text-zinc-900 shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
+                        : "text-zinc-500 hover:text-zinc-800"
+                    }`}
+                  >
+                    {op.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <FormField
+              id="title"
+              label="Título"
+              name="title"
+              value={form.title}
+              onChange={handleChange}
+              placeholder="Ej. Departamento 3 recámaras — Torre Ánimas, 145 m²"
+              required
+            />
+
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <FormField
+                id="propertyType"
+                label="Tipo"
+                name="propertyType"
+                as="select"
+                value={form.propertyType}
+                onChange={handleChange}
+                options={[
+                  { value: "apartment", label: "Departamento" },
+                  { value: "house", label: "Casa" },
+                  { value: "land", label: "Terreno" },
+                  { value: "commercial", label: "Comercial" },
+                ]}
+              />
+
+              <FormField
+                id="status"
+                label="Estatus"
+                name="status"
+                as="select"
+                value={form.status}
+                onChange={handleChange}
+                options={[
+                  { value: "available", label: "Disponible" },
+                  { value: "reserved", label: "Reservada" },
+                  { value: "draft", label: "Borrador" },
+                ]}
+              />
+
+              <FormField
+                id="price"
+                label="Precio"
+                name="price"
+                type="number"
+                value={form.price}
+                onChange={handleChange}
+                placeholder="2,450,000"
+                prefix={<DollarSign className="w-3.5 h-3.5" />}
+              />
+
+              <FormField
+                id="currency"
+                label="Moneda"
+                name="currency"
+                as="select"
+                value={form.currency}
+                onChange={handleChange}
+                options={[
+                  { value: "MXN", label: "MXN" },
+                  { value: "USD", label: "USD" },
+                ]}
+              />
+            </div>
+          </section>
+
+          {/* Ubicación */}
+          <section className="p-5 sm:p-6 space-y-4">
+            <h2 className="text-sm font-semibold text-zinc-900">Ubicación</h2>
+            <FormField
+              id="address"
+              label="Calle y número"
+              name="address"
+              value={form.address}
+              onChange={handleChange}
+              placeholder="Av. Araucarias #214, Int. 4"
+            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <FormField
+                id="neighborhood"
+                label="Colonia / Fraccionamiento"
+                name="neighborhood"
+                value={form.neighborhood}
+                onChange={handleChange}
+                placeholder="Indeco Ánimas"
+              />
+              <FormField
+                id="city"
+                label="Ciudad"
+                name="city"
+                value={form.city}
+                onChange={handleChange}
+                placeholder="Xalapa, Ver."
+              />
+            </div>
+          </section>
+
+          {/* Dimensiones y descripción */}
+          <section className="p-5 sm:p-6 space-y-4">
+            <h2 className="text-sm font-semibold text-zinc-900">
+              Dimensiones y descripción
+            </h2>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <FormField
+                id="bedrooms"
+                label="Recámaras"
+                name="bedrooms"
+                type="number"
+                value={form.bedrooms}
+                onChange={handleChange}
+                compact
+              />
+              <FormField
+                id="bathrooms"
+                label="Baños"
+                name="bathrooms"
+                type="number"
+                step="0.5"
+                value={form.bathrooms}
+                onChange={handleChange}
+                compact
+              />
+              <FormField
+                id="parking"
+                label="Cajones auto"
+                name="parking"
+                type="number"
+                value={form.parking}
+                onChange={handleChange}
+                compact
+              />
+              <FormField
+                id="areaSqm"
+                label="Superficie (m²)"
+                name="areaSqm"
+                type="number"
+                value={form.areaSqm}
+                onChange={handleChange}
+                placeholder="0"
+                compact
+              />
+            </div>
+
+            <FormField
+              id="description"
+              label="Descripción comercial"
+              name="description"
+              as="textarea"
+              rows={3}
+              value={form.description}
+              onChange={handleChange}
+              placeholder="Acabados, iluminación natural, amenidades o cercanía..."
+            />
+          </section>
+
+          {/* Galería */}
+          <section className="p-5 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-sm font-semibold text-zinc-900">Galería</h2>
+              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-zinc-700 bg-white border border-zinc-300/90 rounded-md hover:bg-zinc-50 transition cursor-pointer">
+                <Plus className="w-3.5 h-3.5 text-zinc-500" />
+                <span>Agregar fotos</span>
+                <input
+                  type="file"
+                  multiple
+                  accept="image/*"
+                  onChange={handlePhotos}
+                  className="hidden"
+                />
+              </label>
+            </div>
+
+            {photos.length === 0 ? (
+              <label className="flex flex-col items-center justify-center py-7 px-4 border border-dashed border-zinc-300 hover:border-zinc-400 rounded-md bg-zinc-50/50 cursor-pointer transition">
+                <Upload className="w-4 h-4 text-zinc-400 mb-1.5" />
+                <span className="text-xs font-medium text-zinc-700">
+                  Haz clic para subir imágenes
+                </span>
+                <input
+                  type="file"
+                  multiple
+                  accept="image/*"
+                  onChange={handlePhotos}
+                  className="hidden"
+                />
+              </label>
+            ) : (
+              <div className="grid grid-cols-3 sm:grid-cols-5 gap-3">
+                {photos.map((photo, i) => (
+                  <div
+                    key={`${photo.name}-${i}`}
+                    className="relative group aspect-square rounded-md overflow-hidden border border-zinc-200 bg-zinc-100"
+                  >
+                    <img
+                      src={photo.url}
+                      alt={photo.name}
+                      className="w-full h-full object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removePhoto(i)}
+                      aria-label={`Quitar ${photo.name}`}
+                      className="absolute top-1 right-1 p-1 rounded bg-zinc-900/80 text-white opacity-0 group-hover:opacity-100 transition cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Acciones al pie en móvil para no tener que subir hasta arriba al terminar */}
+          <div className="flex sm:hidden flex-col gap-2 p-5 bg-zinc-50/70 rounded-b-lg">
+            <button
+              type="submit"
+              className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-medium text-white bg-zinc-900 hover:bg-zinc-800 rounded-md transition cursor-pointer"
+            >
+              <Check className="w-3.5 h-3.5" />
+              <span>Guardar propiedad</span>
+            </button>
+            <Link
+              href="/properties"
+              className="w-full inline-flex items-center justify-center px-3.5 py-2 text-xs font-medium text-zinc-700 bg-white border border-zinc-300/90 rounded-md hover:bg-zinc-50 transition text-center"
+            >
+              Cancelar
+            </Link>
+          </div>
+        </form>
+
+        {/* Vista previa lateral */}
+        <aside className="lg:col-span-4 lg:sticky lg:top-4">
+          <div className="bg-white rounded-lg border border-zinc-200/80 shadow-[0_1px_3px_rgba(0,0,0,0.08),0_1px_2px_rgba(0,0,0,0.04)] overflow-hidden">
+            <div className="px-4 py-3 border-b border-zinc-100 flex items-center justify-between">
+              <span className="text-xs font-medium text-zinc-500">
+                Vista previa en catálogo
+              </span>
+              <span className="px-2 py-0.5 text-[11px] font-medium bg-zinc-100 text-zinc-700 rounded border border-zinc-200/70">
+                {form.operation === "sale" ? "Venta" : "Renta"}
+              </span>
+            </div>
+
+            <div className="p-3">
+              <div className="aspect-16/10 rounded-md overflow-hidden bg-zinc-100 border border-zinc-200/70 flex items-center justify-center">
+                {photos[0] ? (
+                  <img
+                    src={photos[0].url}
+                    alt="Vista previa"
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="flex flex-col items-center text-zinc-400">
+                    <ImageIcon className="w-6 h-6 mb-1 stroke-[1.5]" />
+                    <span className="text-[11px]">Sin imagen de portada</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="mt-3.5 space-y-1">
+                <h3 className="text-sm font-medium text-zinc-800 line-clamp-2">
+                  {form.title || "Título de la propiedad sin definir"}
+                </h3>
+                <p className="text-lg font-bold tracking-tight tabular-nums text-zinc-950">
+                  {form.price
+                    ? `$${Number(form.price).toLocaleString("es-MX")} ${form.currency}`
+                    : "$0.00 MXN"}
+                </p>
+              </div>
+
+              <div className="mt-3 pt-3 border-t border-zinc-100 space-y-1.5 text-xs text-zinc-500">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5">
+                    <MapPin className="w-3.5 h-3.5 text-zinc-400" />
+                    <span>Ubicación</span>
+                  </span>
+                  <span className="font-medium text-zinc-700 truncate max-w-[180px]">
+                    {[form.neighborhood, form.city].filter(Boolean).join(", ") ||
+                      "—"}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Building2 className="w-3.5 h-3.5 text-zinc-400" />
+                    <span>Distribución</span>
+                  </span>
+                  <span className="font-medium text-zinc-700 tabular-nums">
+                    {form.bedrooms || 0} rec · {form.bathrooms || 0} baños ·{" "}
+                    {form.areaSqm ? `${form.areaSqm} m²` : "— m²"}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}

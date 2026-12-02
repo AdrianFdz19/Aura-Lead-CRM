@@ -29,6 +29,6 @@
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts",
     "**/*.mts"
-  ],
+, "app/(crm)/design/minimalist-linear/page.jsx", "app/(crm)/properties/new/page.tsx"  ],
   "exclude": ["node_modules"]
 }
