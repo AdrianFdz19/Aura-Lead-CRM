@@ -255,11 +255,10 @@ export default function PropertiesPage() {
               type="button"
               onClick={() => setViewMode("cards")}
               aria-pressed={viewMode === "cards"}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer ${
-                viewMode === "cards"
-                  ? "bg-blue-50 text-blue-600"
-                  : "text-slate-600 hover:text-zinc-900"
-              }`}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer ${viewMode === "cards"
+                ? "bg-blue-50 text-blue-600"
+                : "text-slate-600 hover:text-zinc-900"
+                }`}
             >
               <LayoutGrid className="w-3.5 h-3.5" />
               <span>Tarjetas</span>
@@ -268,11 +267,10 @@ export default function PropertiesPage() {
               type="button"
               onClick={() => setViewMode("rows")}
               aria-pressed={viewMode === "rows"}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer ${
-                viewMode === "rows"
-                  ? "bg-blue-50 text-blue-600"
-                  : "text-slate-600 hover:text-zinc-900"
-              }`}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer ${viewMode === "rows"
+                ? "bg-blue-50 text-blue-600"
+                : "text-slate-600 hover:text-zinc-900"
+                }`}
             >
               <List className="w-3.5 h-3.5" />
               <span>Filas</span>
@@ -455,7 +453,7 @@ export default function PropertiesPage() {
                     <tr
                       key={prop.id}
                       onClick={() => handleSelectProperty(prop.id)}
-                      className="hover:bg-zinc-50/90 transition-colors cursor-pointer"
+                      className="hover:bg-zinc-50/90 active:bg-zinc-100/90 transition-colors duration-150 ease-out cursor-pointer"
                     >
                       <td className="py-3.5 px-5">
                         <div className="flex items-center gap-3.5 min-w-0">
@@ -530,7 +528,7 @@ export default function PropertiesPage() {
                 <div
                   onClick={() => handleSelectProperty(prop.id)}
                   key={prop.id}
-                  className="p-4 space-y-2.5 cursor-pointer active:bg-zinc-50"
+                  className="p-4 space-y-2.5 cursor-pointer hover:bg-zinc-50/70 active:scale-[0.99] active:bg-zinc-100/90 transition-all duration-150 ease-out"
                 >
                   <div className="flex items-start justify-between gap-2.5">
                     <div className="flex items-center gap-3 min-w-0">

@@ -5,6 +5,7 @@ import { getSession } from "@/lib/auth";
 import ClientLayoutWrapper from "../components/ClientLayoutWrapper";
 import { getPublicUrl } from "@/lib/s3";
 import { WhatsAppGuard } from "../components/whatsapp-guard";
+import { ToastProvider } from "../components/ToastProvider";
 
 export default async function CrmLayout({ children }: { children: React.ReactNode }) {
   const session = await getSession();
@@ -94,10 +95,12 @@ export default async function CrmLayout({ children }: { children: React.ReactNod
   );
 
   return (
-    <ClientLayoutWrapper user={user} initialTeam={team}>
-      <WhatsAppGuard>
-        {children}
-      </WhatsAppGuard>
-    </ClientLayoutWrapper>
+    <ToastProvider>
+      <ClientLayoutWrapper user={user} initialTeam={team}>
+        <WhatsAppGuard>
+          {children}
+        </WhatsAppGuard>
+      </ClientLayoutWrapper>
+    </ToastProvider>
   );
 }
