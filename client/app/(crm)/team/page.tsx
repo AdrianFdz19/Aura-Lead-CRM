@@ -1,7 +1,18 @@
 "use client";
 
 import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
-import { UserPlus, Mail, Phone, MoreVertical, Shield, User, CheckCircle, Search, Edit, UserX, Activity } from 'lucide-react';
+import {
+  UserPlus,
+  Mail,
+  Phone,
+  MoreVertical,
+  Shield,
+  User,
+  Search,
+  Edit,
+  UserX,
+  Activity,
+} from 'lucide-react';
 import AddAgentForm from '@/app/components/AddAgentForm';
 import { useStore } from '@/store/useStore';
 import { TeamUser } from '@/app/types/user';
@@ -15,7 +26,6 @@ export default function TeamPage() {
   const [isAddAgentModalOpen, setIsAddAgentModalOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  // 1. Obtenemos el equipo, el usuario actual y la acción para eliminar del store
   const team: TeamUser[] = useStore((state) => state.team);
   const currentUser = useStore((state) => state.currentUser);
   const removeAgentFromStore = useStore((state) => state.removeAgent);
@@ -32,8 +42,9 @@ export default function TeamPage() {
   }, []);
 
   const filteredMembers = useMemo(() => {
-    return team.filter(member => {
-      const searchMatch = searchTerm === '' ||
+    return team.filter((member) => {
+      const searchMatch =
+        searchTerm === '' ||
         member.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
         member.email?.toLowerCase().includes(searchTerm.toLowerCase());
 
@@ -41,7 +52,8 @@ export default function TeamPage() {
       const roleMatch = roleFilter === 'All' || memberRoleFormatted === roleFilter;
 
       const memberStatusFormatted = member.isActive ? 'Active' : 'Inactive';
-      const statusMatch = statusFilter === 'All' || memberStatusFormatted === statusFilter;
+      const statusMatch =
+        statusFilter === 'All' || memberStatusFormatted === statusFilter;
 
       return searchMatch && roleMatch && statusMatch;
     });
@@ -52,196 +64,282 @@ export default function TeamPage() {
   };
 
   // Eliminar a un agente del equipo
-  const deleteAgent = useCallback(async (agentId: string) => {
-    // Confirmación para evitar borrados accidentales
-    if (!window.confirm("¿Estás seguro de que quieres eliminar a este agente? Esta acción es irreversible y liberará sus leads asignados.")) {
-      return;
-    }
-
-    try {
-      const res = await fetch(`/api/users/${agentId}`, {
-        method: 'DELETE'
-      });
-
-      if (res.ok) {
-        // 2. Si la API responde con éxito, eliminamos el agente del estado local
-        removeAgentFromStore(agentId);
-        setOpenMenuId(null); // Cerramos el menú
-      } else {
-        const errorData = await res.json();
-        alert(`Error al eliminar el agente: ${errorData.error || 'Inténtalo de nuevo.'}`);
+  const deleteAgent = useCallback(
+    async (agentId: string) => {
+      if (
+        !window.confirm(
+          '¿Estás seguro de que quieres eliminar a este agente? Esta acción es irreversible y liberará sus leads asignados.'
+        )
+      ) {
+        return;
       }
-    } catch (err) {
-      console.error("Error de red o de cliente:", err);
-      alert("Ocurrió un error de conexión. Por favor, inténtalo de nuevo.");
-    }
-  }, [removeAgentFromStore]);
+
+      try {
+        const res = await fetch(`/api/users/${agentId}`, {
+          method: 'DELETE',
+        });
+
+        if (res.ok) {
+          removeAgentFromStore(agentId);
+          setOpenMenuId(null);
+        } else {
+          const errorData = await res.json();
+          alert(
+            `Error al eliminar el agente: ${errorData.error || 'Inténtalo de nuevo.'}`
+          );
+        }
+      } catch (err) {
+        console.error('Error de red o de cliente:', err);
+        alert('Ocurrió un error de conexión. Por favor, inténtalo de nuevo.');
+      }
+    },
+    [removeAgentFromStore]
+  );
 
   return (
-    <div className="max-w-[1400px] mx-auto p-6 space-y-6">
+    <div className="w-full max-w-[1600px] mx-auto space-y-6 pb-8">
       {/* Cabecera */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Team Management</h1>
-          <p className="text-sm text-slate-500 mt-1">View, manage, and invite team members.</p>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-xl font-bold tracking-tight text-zinc-900">
+              Gestión de Equipo
+            </h1>
+            <span className="px-2.5 py-0.5 text-xs font-semibold tabular-nums bg-white text-zinc-700 border border-zinc-200/90 rounded-full shadow-2xs">
+              {filteredMembers.length}
+            </span>
+          </div>
+          <p className="text-xs sm:text-[13px] text-slate-500 mt-0.5">
+            Consulta, administra e invita a los miembros de tu equipo comercial.
+          </p>
         </div>
+
         {currentUser?.role === 'ADMIN' && (
           <button
+            type="button"
             onClick={() => setIsAddAgentModalOpen(true)}
-            className="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 text-white rounded-xl text-sm font-semibold hover:bg-indigo-700 transition-colors shadow-sm"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shadow-2xs transition cursor-pointer"
           >
-            <UserPlus size={16} />
-            <span>Add New Agent</span>
+            <UserPlus size={15} />
+            <span>Agregar agente</span>
           </button>
         )}
       </div>
 
       {/* Barra de Filtros y Búsqueda */}
-      <div className="p-4 bg-white border border-slate-200 rounded-2xl flex flex-col md:flex-row items-center gap-4">
-        <div className="relative w-full md:flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" />
+      <div className="p-4 sm:px-5 bg-white border border-zinc-200/80 rounded-2xl shadow-[0_2px_10px_rgba(0,0,0,0.03)] flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="relative flex-1 max-w-md">
+          <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
-            placeholder="Search by name or email..."
+            placeholder="Buscar por nombre o correo..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200/80 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 w-full outline-none"
+            className="w-full pl-9 pr-3.5 py-2 text-xs sm:text-[13px] bg-zinc-50/90 border border-zinc-200/90 rounded-xl text-zinc-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-blue-500 transition"
           />
         </div>
-        <div className="flex gap-4 w-full md:w-auto">
+
+        <div className="flex flex-wrap items-center gap-2">
           <select
+            aria-label="Filtrar por rol"
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value)}
-            className="w-full md:w-auto bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2.5 text-sm text-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none"
+            className="px-3 py-2 text-xs font-medium bg-white border border-zinc-200/90 rounded-xl text-zinc-700 hover:bg-zinc-50 focus:outline-none focus:border-blue-500 transition cursor-pointer"
           >
-            <option value="All">All Roles</option>
+            <option value="All">Todos los roles</option>
             <option value="ADMIN">Admin</option>
-            <option value="AGENT">Sales Agent</option>
+            <option value="AGENT">Asesor de ventas</option>
           </select>
+
           <select
+            aria-label="Filtrar por estado"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="w-full md:w-auto bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2.5 text-sm text-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none"
+            className="px-3 py-2 text-xs font-medium bg-white border border-zinc-200/90 rounded-xl text-zinc-700 hover:bg-zinc-50 focus:outline-none focus:border-blue-500 transition cursor-pointer"
           >
-            <option value="All">All Statuses</option>
-            <option value="Active">Active</option>
-            <option value="Inactive">Inactive</option>
+            <option value="All">Todos los estados</option>
+            <option value="Active">Activo</option>
+            <option value="Inactive">Inactivo</option>
           </select>
         </div>
       </div>
 
       {/* Cuadrícula de Miembros del Equipo */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {filteredMembers.map((member) => {
-          const roleLabel = member.role === 'ADMIN' ? 'Admin' : 'Sales Agent';
-          const isActive = member.isActive;
-          const statusLabel = isActive ? 'Active' : 'Inactive';
+          const roleLabel =
+            member.role === 'ADMIN' ? 'Admin' : 'Asesor de ventas';
+          const isActive = Boolean(member.isActive);
+          const statusLabel = isActive ? 'Activo' : 'Inactivo';
 
-          // Generar iniciales para el avatar en caso de que no tenga foto
           const initials = member.name
-            ? member.name.split(' ').map((n: string) => n[0]).join('').substring(0, 2).toUpperCase()
+            ? member.name
+                .split(' ')
+                .map((n: string) => n[0])
+                .join('')
+                .substring(0, 2)
+                .toUpperCase()
             : 'US';
 
           return (
-            <div key={member.id} className="bg-white border border-slate-200 rounded-2xl shadow-sm flex flex-col transition-all hover:shadow-md hover:-translate-y-1">
-              <div className="p-6 flex-1">
-                <div className="flex items-center justify-between mb-4">
+            <div
+              key={member.id}
+              className="bg-white border border-zinc-200/80 rounded-2xl shadow-[0_2px_10px_rgba(0,0,0,0.03)] hover:border-blue-500/40 hover:shadow-[0_8px_24px_rgba(15,23,42,0.06)] p-4 flex flex-col justify-between gap-4 transition-all duration-200"
+            >
+              {/* 1. Arriba: Avatar a la izquierda + Nombre y Rol + Píldora y menú a la derecha */}
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-3 min-w-0">
                   {member.avatar ? (
                     <img
-                      src={`${member.avatar}`}
+                      src={member.avatar}
                       alt={member.name}
-                      className="w-12 h-12 rounded-full object-cover border border-slate-200"
+                      className="w-11 h-11 rounded-full object-cover border border-zinc-200/80 shrink-0"
                     />
                   ) : (
-                    <div className="w-12 h-12 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center font-bold text-lg">
+                    <div className="w-11 h-11 rounded-full bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center font-bold text-xs uppercase shrink-0">
                       {initials}
                     </div>
                   )}
-                  <div className="relative" ref={openMenuId === member.id ? menuRef : null}>
-                    <button onClick={() => toggleMenu(member.id)} className="p-2 text-slate-400 hover:bg-slate-100 rounded-full">
-                      <MoreVertical size={20} />
+
+                  <div className="min-w-0">
+                    <h2 className="font-bold text-zinc-900 text-sm truncate">
+                      {member.name}
+                    </h2>
+                    <div className="flex items-center gap-1 mt-0.5 text-xs text-slate-500 font-medium truncate">
+                      {roleLabel === 'Admin' ? (
+                        <Shield size={13} className="text-blue-600 shrink-0" />
+                      ) : (
+                        <User size={13} className="text-slate-400 shrink-0" />
+                      )}
+                      <span className="truncate">{roleLabel}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1 shrink-0">
+                  <span
+                    className={`inline-flex items-center px-2 py-0.5 text-[11px] font-semibold rounded-full border ${
+                      isActive
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : 'bg-zinc-100 text-zinc-600 border-zinc-200'
+                    }`}
+                  >
+                    {statusLabel}
+                  </span>
+
+                  <div
+                    className="relative"
+                    ref={openMenuId === member.id ? menuRef : null}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleMenu(member.id)}
+                      aria-label="Acciones del miembro"
+                      className="p-1.5 text-slate-400 hover:text-zinc-900 hover:bg-zinc-100 rounded-xl transition cursor-pointer"
+                    >
+                      <MoreVertical size={16} />
                     </button>
+
                     {openMenuId === member.id && (
-                      <div className="absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-xl border border-slate-100 py-2 z-10 animate-in fade-in zoom-in-95">
+                      <div className="absolute right-0 mt-1.5 w-48 bg-white rounded-2xl shadow-[0_8px_24px_rgba(15,23,42,0.1)] border border-zinc-200/80 p-1.5 z-20">
                         {currentUser?.role === 'ADMIN' && (
                           <>
                             <Link
                               href={`/team/${member.id}`}
-                              className="flex items-center gap-3 w-full px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 transition-colors"
+                              className="flex items-center gap-2.5 w-full px-3 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900 rounded-xl transition-colors"
                             >
-                              <User size={16} /> View Profile
+                              <User size={14} className="text-slate-400" />
+                              <span>Ver perfil</span>
                             </Link>
-                            <button className="flex items-center gap-3 w-full px-4 py-2 text-sm text-slate-700 hover:bg-slate-50">
-                              <Edit size={16} /> Edit Role
+                            <button
+                              type="button"
+                              className="flex items-center gap-2.5 w-full px-3 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900 rounded-xl transition-colors cursor-pointer"
+                            >
+                              <Edit size={14} className="text-slate-400" />
+                              <span>Editar rol</span>
                             </button>
                           </>
                         )}
-                        <button className="flex items-center gap-3 w-full px-4 py-2 text-sm text-slate-700 hover:bg-slate-50">
-                          <Activity size={16} /> View Activity
+                        <button
+                          type="button"
+                          className="flex items-center gap-2.5 w-full px-3 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900 rounded-xl transition-colors cursor-pointer"
+                        >
+                          <Activity size={14} className="text-slate-400" />
+                          <span>Ver actividad</span>
                         </button>
-                        <div className="border-t my-1" />
-                        {/* 3. Lógica de renderizado condicional para el botón de eliminar */}
+
                         {currentUser?.role === 'ADMIN' && (
-                          <button
-                            onClick={() => deleteAgent(member.id)}
-                            disabled={currentUser.id === member.id} // Deshabilitado para el propio admin
-                            className="flex items-center gap-3 w-full px-4 py-2 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-transparent"
-                            title={currentUser.id === member.id ? "No puedes eliminar tu propia cuenta" : "Eliminar agente"}
-                          >
-                            <UserX size={16} />
-                            <span>
-                              {currentUser.id === member.id ? 'Cannot Delete Self' : 'Delete Agent'}
-                            </span>
-                          </button>
+                          <>
+                            <div className="border-t border-zinc-100 my-1" />
+                            <button
+                              type="button"
+                              onClick={() => deleteAgent(member.id)}
+                              disabled={currentUser.id === member.id}
+                              className="flex items-center gap-2.5 w-full px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50/80 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-transparent transition-colors cursor-pointer"
+                              title={
+                                currentUser.id === member.id
+                                  ? 'No puedes eliminar tu propia cuenta'
+                                  : 'Eliminar agente'
+                              }
+                            >
+                              <UserX size={14} />
+                              <span>
+                                {currentUser.id === member.id
+                                  ? 'No puedes borrarte'
+                                  : 'Eliminar agente'}
+                              </span>
+                            </button>
+                          </>
                         )}
                       </div>
                     )}
                   </div>
                 </div>
+              </div>
 
-                <h2 className="font-bold text-slate-800 text-lg">{member.name}</h2>
-                <div className="flex items-center gap-2 mt-1 text-xs text-slate-500">
-                  {roleLabel === 'Admin' ? <Shield size={14} className="text-indigo-500" /> : <User size={14} className="text-emerald-500" />}
-                  <span>{roleLabel}</span>
-                </div>
-
-                <div className="mt-4 space-y-2">
-                  <a href={`mailto:${member.email}`} className="flex items-center gap-2 text-sm text-slate-600 hover:text-indigo-600 transition-colors truncate">
-                    <Mail size={14} className="text-slate-400 shrink-0" />
-                    <span className="truncate">{member.email}</span>
+              {/* 2. En medio: Correo y teléfono en cajita gris sutil */}
+              <div className="bg-slate-50/90 border border-slate-100 rounded-xl p-3 space-y-1.5">
+                <a
+                  href={`mailto:${member.email}`}
+                  className="flex items-center gap-2 text-xs text-slate-600 hover:text-blue-600 transition-colors truncate"
+                >
+                  <Mail size={13} className="text-slate-400 shrink-0" />
+                  <span className="truncate">{member.email}</span>
+                </a>
+                {member.phone ? (
+                  <a
+                    href={`tel:${member.phone}`}
+                    className="flex items-center gap-2 text-xs text-slate-600 hover:text-blue-600 transition-colors"
+                  >
+                    <Phone size={13} className="text-slate-400 shrink-0" />
+                    <span className="tabular-nums truncate">{member.phone}</span>
                   </a>
-                  {member.phone && (
-                    <a href={`tel:${member.phone}`} className="flex items-center gap-2 text-sm text-slate-600 hover:text-indigo-600 transition-colors">
-                      <Phone size={14} className="text-slate-400 shrink-0" />
-                      <span>{member.phone}</span>
-                    </a>
-                  )}
-                </div>
+                ) : (
+                  <div className="flex items-center gap-2 text-xs text-slate-400">
+                    <Phone size={13} className="text-slate-300 shrink-0" />
+                    <span>Sin teléfono registrado</span>
+                  </div>
+                )}
               </div>
 
-              {/* Stats y Estado (Placeholder dinámico o adaptable según tus relaciones de Leads) */}
-              <div className="border-t border-slate-100 bg-slate-50/70 p-4">
-                <div className="flex justify-around text-center">
-                  <div>
-                    <p className="text-xs text-slate-500">Leads</p>
-                    <p className="font-bold text-slate-700 text-lg">{member.leadsCount || 0}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-slate-500">Closed</p>
-                    <p className="font-bold text-slate-700 text-lg">0</p>
-                  </div>
+              {/* 3. Abajo: Línea divisoria limpia con Leads asignados y Cierres */}
+              <div className="pt-3 border-t border-zinc-100 grid grid-cols-2 divide-x divide-zinc-100 text-center">
+                <div className="pr-2">
+                  <p className="text-[11px] font-medium text-slate-500">
+                    Leads asignados
+                  </p>
+                  <p className="font-bold text-zinc-900 text-sm tabular-nums mt-0.5">
+                    {member.leadsCount || 0}
+                  </p>
                 </div>
-              </div>
-
-              {/* Footer de la tarjeta con el estado */}
-              <div className={`px-4 py-2 border-t text-xs font-semibold flex items-center justify-center gap-2
-                ${isActive
-                  ? 'bg-emerald-50 text-emerald-700 border-emerald-100'
-                  : 'bg-slate-100 text-slate-500 border-slate-200'
-                }`}
-              >
-                {isActive && <CheckCircle size={14} />}
-                <span>{statusLabel}</span>
+                <div className="pl-2">
+                  <p className="text-[11px] font-medium text-slate-500">
+                    Cierres
+                  </p>
+                  <p className="font-bold text-zinc-900 text-sm tabular-nums mt-0.5">
+                    0
+                  </p>
+                </div>
               </div>
             </div>
           );
@@ -250,32 +348,41 @@ export default function TeamPage() {
 
       {/* Modal para Agregar Nuevo Agente */}
       {isAddAgentModalOpen && (
-        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 animate-in fade-in">
+        <div className="fixed inset-0 bg-zinc-950/50 z-50 flex items-center justify-center p-4">
           <div
-            className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col"
+            className="bg-white rounded-2xl border border-zinc-200/80 shadow-[0_16px_40px_rgba(15,23,42,0.16)] w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="p-6 border-b">
-              <h2 className="text-lg font-bold text-slate-800">Register New Agent</h2>
-              <p className="text-sm text-slate-500 mt-1">Fill in the details to invite a new member to the team.</p>
+            <div className="p-5 sm:p-6 border-b border-zinc-100">
+              <h2 className="text-lg font-bold text-zinc-900 tracking-tight">
+                Registrar nuevo agente
+              </h2>
+              <p className="text-xs sm:text-[13px] text-slate-500 mt-1">
+                Completa los datos para invitar a un nuevo miembro al equipo.
+              </p>
             </div>
 
-            <AddAgentForm
-              onClose={() => {
-                setIsAddAgentModalOpen(false);
-              }}
-            />
+            <div className="overflow-y-auto flex-1">
+              <AddAgentForm
+                onClose={() => {
+                  setIsAddAgentModalOpen(false);
+                }}
+              />
+            </div>
 
-            <div className="p-6 border-t bg-slate-50 flex justify-end gap-3">
+            <div className="p-4 sm:px-6 border-t border-zinc-100 bg-zinc-50/70 flex justify-end gap-2.5">
               <button
                 type="button"
                 onClick={() => setIsAddAgentModalOpen(false)}
-                className="px-5 py-2.5 bg-white border border-slate-300 text-slate-700 rounded-xl text-sm font-semibold hover:bg-slate-50 transition-colors"
+                className="px-4 py-2 bg-white border border-zinc-200/90 text-zinc-700 rounded-xl text-xs font-semibold hover:bg-zinc-50 transition-colors cursor-pointer"
               >
-                Cancel
+                Cancelar
               </button>
-              <label htmlFor="add-agent-submit-button" className="cursor-pointer px-5 py-2.5 bg-indigo-600 text-white rounded-xl text-sm font-semibold hover:bg-indigo-700 transition-colors">
-                Create Agent
+              <label
+                htmlFor="add-agent-submit-button"
+                className="cursor-pointer px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-semibold hover:bg-blue-700 shadow-2xs transition-colors"
+              >
+                Crear agente
               </label>
             </div>
           </div>

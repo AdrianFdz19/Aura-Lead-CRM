@@ -29,21 +29,28 @@ model Tenant {
 }
 
 model Property {
-  id          String                 @id @default(uuid())
+  id          String            @id @default(uuid())
   title       String
   description String
-  price       Decimal
+  price       Decimal           @db.Decimal(12, 2)
+  currency    Currency          @default(MXN)
+  operation   PropertyOperation @default(SALE)
   location    String
-  images      String[]               @default([])
-  status      PropertyStatus         @default(AVAILABLE)
-  leads       Int                    @default(0)
-  commission  Decimal                @default(0)
+  bedrooms    Int?
+  bathrooms   Decimal?          @db.Decimal(3, 1)
+  parking     Int?
+  areaSqm     Decimal?          @db.Decimal(10, 2) @map("area_sqm")
+  images      String[]          @default([])
+  status      PropertyStatus    @default(AVAILABLE)
+  leads       Int               @default(0)
+  commission  Decimal           @db.Decimal(12, 2) @default(0)
+  metadata    Json              @default("{}")
   embedding   Unsupported("vector")?
-  tenantId    String                 @map("tenant_id") @db.Uuid
-  createdAt   DateTime               @default(now())
-  type        PropertyType           @default(HOUSE)
-  isProtected Boolean                @default(false) @map("is_protected")
-  tenant      Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenantId    String            @map("tenant_id") @db.Uuid
+  createdAt   DateTime          @default(now())
+  type        PropertyType      @default(HOUSE)
+  isProtected Boolean           @default(false) @map("is_protected")
+  tenant      Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@index([tenantId, createdAt(sort: Desc)], map: "properties_tenant_id_created_at_idx")
   @@index([tenantId, status, type])
@@ -262,4 +269,14 @@ enum PropertyType {
   HOUSE
   APARTMENT
   LAND
+}
+
+enum PropertyOperation {
+  SALE
+  RENT
+}
+
+enum Currency {
+  MXN
+  USD
 }

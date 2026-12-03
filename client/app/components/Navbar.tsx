@@ -1,63 +1,103 @@
 // components/layout/Navbar.tsx
 "use client";
-import { useState } from 'react';
-import Link from 'next/link';
-import { LayoutDashboard, Building2, Users, Bot, BarChart3, Settings, ChevronLeft, ChevronRight, MessagesSquare, ShieldUser } from 'lucide-react';
+
+import { useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  LayoutDashboard,
+  Building2,
+  Users,
+  Settings,
+  ChevronLeft,
+  ChevronRight,
+  MessagesSquare,
+  ShieldUser,
+} from "lucide-react";
 
 const navLinks = [
-    { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
-    { name: 'Properties', path: '/properties', icon: Building2 },
-    { name: 'Leads', path: '/leads', icon: Users },
-    { name: 'Team', path: '/team', icon: ShieldUser },
-    { name: 'Chats', path: '/chat', icon: MessagesSquare },
-    { name: 'Settings', path: '/settings', icon: Settings, onlyAdmin: true },
+  { name: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
+  { name: "Properties", path: "/properties", icon: Building2 },
+  { name: "Leads", path: "/leads", icon: Users },
+  { name: "Team", path: "/team", icon: ShieldUser },
+  { name: "Chats", path: "/chat", icon: MessagesSquare },
+  { name: "Settings", path: "/settings", icon: Settings, onlyAdmin: true },
 ];
 
 export default function Navbar({ user }: { user: { role: string } | null }) {
-    const [isExpanded, setIsExpanded] = useState(true);
-    const isAdmin = user?.role === 'ADMIN';
+  const [isExpanded, setIsExpanded] = useState(true);
+  const pathname = usePathname();
+  const isAdmin = user?.role === "ADMIN";
 
-    // Filtramos los enlaces dependiendo si el usuario es admin o no
-    const filteredLinks = navLinks.filter((link) => {
-        if (link.onlyAdmin && !isAdmin) return false;
-        return true;
-    });
+  const filteredLinks = navLinks.filter((link) => {
+    if (link.onlyAdmin && !isAdmin) return false;
+    return true;
+  });
 
-    return (
-        <aside className={`${isExpanded ? 'w-64' : 'w-20'} bg-white shadow-[4px_0_24px_rgba(0,0,0,0.05)] transition-all duration-300 flex flex-col h-full z-20`}>
+  return (
+    <aside
+      className={`${
+        isExpanded ? "w-56" : "w-16"
+      } bg-white border-r border-zinc-200/80 transition-all duration-200 flex flex-col h-full shrink-0 z-20`}
+    >
+      {/* LOGO FIJO ARRIBA */}
+      <div className="h-14 flex items-center justify-between px-3.5 border-b border-zinc-100">
+        <Link
+          href="/dashboard"
+          className="flex items-center gap-2.5 min-w-0"
+          title="AuraLead CRM"
+        >
+          <span className="w-7 h-7 rounded-xl bg-blue-600 text-white text-xs font-bold flex items-center justify-center shadow-2xs shrink-0">
+            A
+          </span>
+          {isExpanded && (
+            <span className="text-sm font-bold tracking-tight text-zinc-900 truncate">
+              AuraLead CRM
+            </span>
+          )}
+        </Link>
 
-            {/* LOGO FIJO ARRIBA */}
-            <div className="h-16 flex items-center px-6 border-b border-gray-50">
-                <span className="text-xl font-bold text-blue-600 truncate">
-                    {isExpanded ? "AuraLead CRM" : "AuraLead"}
-                </span>
-            </div>
+        <button
+          type="button"
+          onClick={() => setIsExpanded(!isExpanded)}
+          aria-label={isExpanded ? "Contraer menú" : "Expandir menú"}
+          className="p-1.5 rounded-xl text-slate-500 hover:text-zinc-900 hover:bg-zinc-100 transition cursor-pointer"
+        >
+          {isExpanded ? <ChevronLeft size={16} /> : <ChevronRight size={16} />}
+        </button>
+      </div>
 
-            {/* Botón de colapso */}
-            <button
-                onClick={() => setIsExpanded(!isExpanded)}
-                className="p-4 text-slate-500 hover:text-blue-600 self-end"
+      <nav className="flex-1 px-2.5 py-3.5 space-y-1 overflow-y-auto">
+        {filteredLinks.map((link) => {
+          const Icon = link.icon;
+          const isActive =
+            pathname === link.path || pathname?.startsWith(`${link.path}/`);
+
+          return (
+            <Link
+              key={link.name}
+              href={link.path}
+              title={!isExpanded ? link.name : undefined}
+              className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] transition-colors ${
+                isActive
+                  ? "bg-blue-50 text-blue-600 font-semibold"
+                  : "text-slate-600 hover:text-zinc-900 hover:bg-zinc-50 font-medium"
+              }`}
             >
-                {isExpanded ? <ChevronLeft size={20} /> : <ChevronRight size={20} />}
-            </button>
-
-            <nav className="flex-1 px-4 space-y-2 mt-4">
-                {filteredLinks.map((link) => {
-                    const Icon = link.icon;
-                    return (
-
-                        <Link
-                            key={link.name}
-                            href={link.path}
-                            className="flex items-center gap-4 px-3 py-3 rounded-xl transition-colors text-slate-700 hover:bg-blue-50 hover:text-blue-600 group"
-                        >
-                            <Icon size={22} className="shrink-0" />
-                            {isExpanded && <span className="font-medium whitespace-nowrap">{link.name}</span>}
-                        </Link>
-                    );
-                })}
-            </nav>
-
-        </aside>
-    );
+              <Icon
+                size={17}
+                strokeWidth={isActive ? 2.1 : 1.75}
+                className={`shrink-0 ${
+                  isActive ? "text-blue-600" : "text-slate-400"
+                }`}
+              />
+              {isExpanded && (
+                <span className="whitespace-nowrap truncate">{link.name}</span>
+              )}
+            </Link>
+          );
+        })}
+      </nav>
+    </aside>
+  );
 }
