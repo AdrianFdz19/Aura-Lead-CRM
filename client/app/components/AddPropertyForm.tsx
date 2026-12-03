@@ -11,6 +11,7 @@ import {
   DollarSign,
   Image as ImageIcon,
   MapPin,
+  Percent,
   Plus,
   Upload,
   X,
@@ -22,9 +23,11 @@ type PropertyType = "APARTMENT" | "HOUSE" | "LAND";
 type PropertyStatus = "AVAILABLE" | "PENDING" | "OCCUPIED";
 type Currency = "MXN" | "USD";
 
-interface PhotoPreview {
+interface PhotoItem {
+  id: string;
   name: string;
-  url: string;
+  previewUrl: string;
+  file: File;
 }
 
 interface PropertyFormState {
@@ -34,6 +37,7 @@ interface PropertyFormState {
   status: PropertyStatus;
   price: string;
   currency: Currency;
+  commission: string;
   address: string;
   neighborhood: string;
   city: string;
@@ -66,6 +70,7 @@ export default function AddPropertyForm() {
     status: "AVAILABLE",
     price: "",
     currency: "MXN",
+    commission: "5",
     address: "",
     neighborhood: "",
     city: "",
@@ -76,8 +81,8 @@ export default function AddPropertyForm() {
     description: "",
   });
 
-  const [photos, setPhotos] = useState<PhotoPreview[]>([]);
-  const photosRef = useRef<PhotoPreview[]>([]);
+  const [photos, setPhotos] = useState<PhotoItem[]>([]);
+  const photosRef = useRef<PhotoItem[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -87,7 +92,7 @@ export default function AddPropertyForm() {
 
   useEffect(() => {
     return () => {
-      photosRef.current.forEach((p) => URL.revokeObjectURL(p.url));
+      photosRef.current.forEach((p) => URL.revokeObjectURL(p.previewUrl));
     };
   }, []);
 
@@ -104,27 +109,74 @@ export default function AddPropertyForm() {
   const handlePhotos = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     if (!files.length) return;
-    const mapped = files.map((file) => ({
+
+    const mapped: PhotoItem[] = files.map((file, idx) => ({
+      id: `${file.name}-${file.lastModified}-${idx}-${Math.random().toString(36).slice(2, 7)}`,
       name: file.name,
-      url: URL.createObjectURL(file),
+      previewUrl: URL.createObjectURL(file),
+      file,
     }));
+
     setPhotos((prev) => [...prev, ...mapped]);
+    if (errorMsg) setErrorMsg(null);
     e.target.value = "";
   };
 
-  const removePhoto = (index: number) => {
+  const removePhoto = (id: string) => {
     setPhotos((prev) => {
-      const target = prev[index];
-      if (target) URL.revokeObjectURL(target.url);
-      return prev.filter((_, i) => i !== index);
+      const target = prev.find((p) => p.id === id);
+      if (target) URL.revokeObjectURL(target.previewUrl);
+      return prev.filter((p) => p.id !== id);
     });
   };
+
+  async function uploadAllPhotos(items: PhotoItem[]): Promise<string[]> {
+    const imageKeys: string[] = [];
+
+    for (const item of items) {
+      const signRes = await fetch("/api/upload-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fileType: item.file.type,
+          folder: "properties",
+        }),
+      });
+
+      if (!signRes.ok) {
+        const errData = await signRes.json().catch(() => ({}));
+        throw new Error(
+          errData.error || `No se pudo generar la URL de subida para ${item.name}.`
+        );
+      }
+
+      const { uploadUrl, fileKey } = await signRes.json();
+
+      const putRes = await fetch(uploadUrl, {
+        method: "PUT",
+        headers: {
+          "Content-Type": item.file.type,
+        },
+        body: item.file,
+      });
+
+      if (!putRes.ok) {
+        throw new Error(`Error al subir ${item.name} a S3 (${putRes.status}).`);
+      }
+
+      imageKeys.push(fileKey);
+    }
+
+    return imageKeys;
+  }
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (isSubmitting) return;
 
     const numericPrice = Number.parseFloat(form.price);
+    const numericCommission = parseNullableFloat(form.commission) ?? 0;
+
     if (!form.title.trim()) {
       setErrorMsg("El título de la propiedad es obligatorio.");
       return;
@@ -133,38 +185,48 @@ export default function AddPropertyForm() {
       setErrorMsg("Ingresa un precio válido.");
       return;
     }
-
-    const locationParts = [
-      form.address.trim(),
-      form.neighborhood.trim(),
-      form.city.trim(),
-    ].filter(Boolean);
-
-    const payload = {
-      title: form.title.trim(),
-      description: form.description.trim(),
-      operation: form.operation,
-      type: form.propertyType,
-      status: form.status,
-      price: numericPrice,
-      currency: form.currency,
-      location: locationParts.join(", ") || "Sin ubicación especificada",
-      bedrooms: parseNullableInt(form.bedrooms),
-      bathrooms: parseNullableFloat(form.bathrooms),
-      parking: parseNullableInt(form.parking),
-      areaSqm: parseNullableFloat(form.areaSqm),
-      images: [], // Se llenará cuando conectes la subida a S3/storage
-      metadata: {
-        address: form.address.trim() || null,
-        neighborhood: form.neighborhood.trim() || null,
-        city: form.city.trim() || null,
-      },
-    };
+    if (numericCommission < 0 || numericCommission > 100) {
+      setErrorMsg("La comisión debe estar entre 0% y 100%.");
+      return;
+    }
 
     try {
       setIsSubmitting(true);
       setErrorMsg(null);
 
+      // 1. Subir fotos a S3 usando el mismo flujo /api/upload-url -> PUT
+      const imageKeys = photos.length > 0 ? await uploadAllPhotos(photos) : [];
+
+      // 2. Armar ubicación y payload normalizado en mayúsculas
+      const locationParts = [
+        form.address.trim(),
+        form.neighborhood.trim(),
+        form.city.trim(),
+      ].filter(Boolean);
+
+      const payload = {
+        title: form.title.trim(),
+        description: form.description.trim(),
+        operation: form.operation,
+        type: form.propertyType,
+        status: form.status,
+        price: numericPrice,
+        currency: form.currency,
+        commission: numericCommission,
+        location: locationParts.join(", ") || "Sin ubicación especificada",
+        bedrooms: parseNullableInt(form.bedrooms),
+        bathrooms: parseNullableFloat(form.bathrooms),
+        parking: parseNullableInt(form.parking),
+        areaSqm: parseNullableFloat(form.areaSqm),
+        images: imageKeys,
+        metadata: {
+          address: form.address.trim() || null,
+          neighborhood: form.neighborhood.trim() || null,
+          city: form.city.trim() || null,
+        },
+      };
+
+      // 3. Crear propiedad en el backend
       const res = await fetch("/api/properties", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -180,8 +242,12 @@ export default function AddPropertyForm() {
 
       router.push("/properties");
       router.refresh();
-    } catch {
-      setErrorMsg("Error de red al intentar guardar la propiedad.");
+    } catch (err: unknown) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : "Ocurrió un error al guardar la propiedad."
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -191,9 +257,19 @@ export default function AddPropertyForm() {
     [form.neighborhood.trim(), form.city.trim()].filter(Boolean).join(", ") ||
     "—";
 
+  const parsedPrice = Number.parseFloat(form.price);
+  const parsedCommission = Number.parseFloat(form.commission);
+  const estimatedCommissionAmount =
+    Number.isFinite(parsedPrice) &&
+    parsedPrice > 0 &&
+    Number.isFinite(parsedCommission) &&
+    parsedCommission > 0
+      ? (parsedPrice * parsedCommission) / 100
+      : null;
+
   return (
     <div className="max-w-7xl mx-auto pb-6 sm:pb-0">
-      {/* Encabezado: en móvil se apila para dar espacio a los botones a ancho completo */}
+      {/* Encabezado */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 pb-5">
         <div className="flex items-center gap-3">
           <Link
@@ -213,7 +289,6 @@ export default function AddPropertyForm() {
           </div>
         </div>
 
-        {/* Botones: columna a ancho completo en móvil; fila compacta en sm+ */}
         <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
           <Link
             href="/properties"
@@ -242,7 +317,6 @@ export default function AddPropertyForm() {
         </div>
       )}
 
-      {/* Grid desktop: Formulario izquierda + Vista previa derecha */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <form
           id="property-form"
@@ -340,6 +414,22 @@ export default function AddPropertyForm() {
                   { value: "MXN", label: "MXN" },
                   { value: "USD", label: "USD" },
                 ]}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <FormField
+                id="commission"
+                label="Comisión (%)"
+                name="commission"
+                type="number"
+                step="0.1"
+                min="0"
+                max="100"
+                value={form.commission}
+                onChange={handleChange}
+                placeholder="5"
+                prefix={<Percent className="w-3.5 h-3.5" />}
               />
             </div>
           </section>
@@ -467,19 +557,19 @@ export default function AddPropertyForm() {
               </label>
             ) : (
               <div className="grid grid-cols-3 sm:grid-cols-5 gap-3">
-                {photos.map((photo, i) => (
+                {photos.map((photo) => (
                   <div
-                    key={`${photo.name}-${i}`}
+                    key={photo.id}
                     className="relative group aspect-square rounded-md overflow-hidden border border-zinc-200 bg-zinc-100"
                   >
                     <img
-                      src={photo.url}
+                      src={photo.previewUrl}
                       alt={photo.name}
                       className="w-full h-full object-cover"
                     />
                     <button
                       type="button"
-                      onClick={() => removePhoto(i)}
+                      onClick={() => removePhoto(photo.id)}
                       aria-label={`Quitar ${photo.name}`}
                       className="absolute top-1 right-1 p-1 rounded bg-zinc-900/80 text-white opacity-0 group-hover:opacity-100 transition cursor-pointer"
                     >
@@ -491,7 +581,7 @@ export default function AddPropertyForm() {
             )}
           </section>
 
-          {/* Acciones al pie en móvil para no tener que subir hasta arriba al terminar */}
+          {/* Acciones al pie en móvil */}
           <div className="flex sm:hidden flex-col gap-2 p-5 bg-zinc-50/70 rounded-b-lg">
             <button
               type="submit"
@@ -526,7 +616,7 @@ export default function AddPropertyForm() {
               <div className="aspect-16/10 rounded-md overflow-hidden bg-zinc-100 border border-zinc-200/70 flex items-center justify-center">
                 {photos[0] ? (
                   <img
-                    src={photos[0].url}
+                    src={photos[0].previewUrl}
                     alt="Vista previa"
                     className="w-full h-full object-cover"
                   />
@@ -547,6 +637,15 @@ export default function AddPropertyForm() {
                     ? `$${Number(form.price).toLocaleString("es-MX")} ${form.currency}`
                     : "$0.00 MXN"}
                 </p>
+                {estimatedCommissionAmount !== null && (
+                  <p className="text-[11px] text-zinc-500 tabular-nums">
+                    Comisión ({parsedCommission}%): ≈ $
+                    {estimatedCommissionAmount.toLocaleString("es-MX", {
+                      maximumFractionDigits: 0,
+                    })}{" "}
+                    {form.currency}
+                  </p>
+                )}
               </div>
 
               <div className="mt-3 pt-3 border-t border-zinc-100 space-y-1.5 text-xs text-zinc-500">

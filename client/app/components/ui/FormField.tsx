@@ -21,6 +21,8 @@ interface FormFieldProps {
   as?: "input" | "select" | "textarea";
   type?: "text" | "number";
   step?: string;
+  min?: string;
+  max?: string;
   placeholder?: string;
   options?: SelectOption[];
   rows?: number;
@@ -41,6 +43,8 @@ export default function FormField({
   as = "input",
   type = "text",
   step,
+  min,
+  max,
   placeholder,
   options = [],
   rows = 3,
@@ -100,6 +104,8 @@ export default function FormField({
             id={id}
             type={type}
             step={step}
+            min={min}
+            max={max}
             name={name}
             value={value}
             onChange={onChange}

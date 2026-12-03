@@ -190,6 +190,11 @@ export async function GET(request: Request) {
   const sortPrice: 'asc' | 'desc' = searchParams.get('sortPrice') === 'asc' ? 'asc' : 'desc';
   const rawLimit = Number(searchParams.get('limit') || '20');
   const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(rawLimit, 1), 100) : 20;
+
+  const rawOperation = searchParams.get('operation');
+  const operation: 'SALE' | 'RENT' | undefined =
+    rawOperation === 'SALE' || rawOperation === 'RENT' ? rawOperation : undefined;
+
   const cursor = decodeCursor(searchParams.get('cursor'));
 
   if (searchParams.get('cursor') && !cursor) {
@@ -219,6 +224,7 @@ export async function GET(request: Request) {
         tenantId,
         ...(status && { status: status as any }),
         ...(type && { type: type as any }),
+        ...(operation && { operation }),
         ...(search && {
           OR: [
             { title: { contains: search, mode: 'insensitive' } },

@@ -38,20 +38,20 @@ export default function Navbar({ user }: { user: { role: string } | null }) {
     <aside
       className={`${
         isExpanded ? "w-56" : "w-16"
-      } bg-white border-r border-zinc-200/90 transition-all duration-150 flex flex-col h-full shrink-0 z-20`}
+      } bg-white border-r border-zinc-200/80 transition-all duration-200 flex flex-col h-full shrink-0 z-20`}
     >
       {/* LOGO FIJO ARRIBA */}
-      <div className="h-14 flex items-center justify-between px-3.5 border-b border-zinc-200/80">
+      <div className="h-14 flex items-center justify-between px-3.5 border-b border-zinc-100">
         <Link
           href="/dashboard"
-          className="flex items-center gap-2 min-w-0"
+          className="flex items-center gap-2.5 min-w-0"
           title="AuraLead CRM"
         >
-          <span className="w-6 h-6 rounded-md bg-zinc-900 text-white text-xs font-semibold flex items-center justify-center shrink-0">
+          <span className="w-7 h-7 rounded-xl bg-blue-600 text-white text-xs font-bold flex items-center justify-center shadow-2xs shrink-0">
             A
           </span>
           {isExpanded && (
-            <span className="text-sm font-semibold tracking-tight text-zinc-900 truncate">
+            <span className="text-sm font-bold tracking-tight text-zinc-900 truncate">
               AuraLead CRM
             </span>
           )}
@@ -61,13 +61,13 @@ export default function Navbar({ user }: { user: { role: string } | null }) {
           type="button"
           onClick={() => setIsExpanded(!isExpanded)}
           aria-label={isExpanded ? "Contraer menú" : "Expandir menú"}
-          className="p-1.5 rounded-md text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition cursor-pointer"
+          className="p-1.5 rounded-xl text-slate-500 hover:text-zinc-900 hover:bg-zinc-100 transition cursor-pointer"
         >
           {isExpanded ? <ChevronLeft size={16} /> : <ChevronRight size={16} />}
         </button>
       </div>
 
-      <nav className="flex-1 px-2.5 py-3 space-y-0.5 overflow-y-auto">
+      <nav className="flex-1 px-2.5 py-3.5 space-y-1 overflow-y-auto">
         {filteredLinks.map((link) => {
           const Icon = link.icon;
           const isActive =
@@ -78,17 +78,17 @@ export default function Navbar({ user }: { user: { role: string } | null }) {
               key={link.name}
               href={link.path}
               title={!isExpanded ? link.name : undefined}
-              className={`flex items-center gap-2.5 px-2.5 py-2 rounded-md text-[13px] transition-colors ${
+              className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] transition-colors ${
                 isActive
-                  ? "bg-zinc-100 text-zinc-900 font-medium"
-                  : "text-zinc-600 hover:text-zinc-900 hover:bg-zinc-50"
+                  ? "bg-blue-50 text-blue-600 font-semibold"
+                  : "text-slate-600 hover:text-zinc-900 hover:bg-zinc-50 font-medium"
               }`}
             >
               <Icon
                 size={17}
-                strokeWidth={1.75}
+                strokeWidth={isActive ? 2.1 : 1.75}
                 className={`shrink-0 ${
-                  isActive ? "text-zinc-900" : "text-zinc-500"
+                  isActive ? "text-blue-600" : "text-slate-400"
                 }`}
               />
               {isExpanded && (

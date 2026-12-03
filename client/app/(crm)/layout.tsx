@@ -2,9 +2,9 @@
 import { redirect } from "next/navigation";
 import prisma from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
-import { WhatsAppGuard } from "../components/WhatsappGuard";
 import ClientLayoutWrapper from "../components/ClientLayoutWrapper";
 import { getPublicUrl } from "@/lib/s3";
+import { WhatsAppGuard } from "../components/whatsapp-guard";
 
 export default async function CrmLayout({ children }: { children: React.ReactNode }) {
   const session = await getSession();
