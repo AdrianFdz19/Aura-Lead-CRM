@@ -24,7 +24,7 @@ export default async function Dashboard() {
           </div>
           <div className="flex items-center">
             {/* El nuevo componente para añadir propiedades */}
-            <AddProperty tenantId={session.tenantId} />
+            <AddProperty />
           </div>
         </div>
 

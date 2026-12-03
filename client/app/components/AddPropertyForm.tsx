@@ -3,6 +3,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Building2,
@@ -16,17 +17,53 @@ import {
 } from "lucide-react";
 import FormField from "@/components/ui/FormField";
 
+type PropertyOperation = "SALE" | "RENT";
+type PropertyType = "APARTMENT" | "HOUSE" | "LAND";
+type PropertyStatus = "AVAILABLE" | "PENDING" | "OCCUPIED";
+type Currency = "MXN" | "USD";
+
 interface PhotoPreview {
   name: string;
   url: string;
 }
 
+interface PropertyFormState {
+  title: string;
+  operation: PropertyOperation;
+  propertyType: PropertyType;
+  status: PropertyStatus;
+  price: string;
+  currency: Currency;
+  address: string;
+  neighborhood: string;
+  city: string;
+  bedrooms: string;
+  bathrooms: string;
+  parking: string;
+  areaSqm: string;
+  description: string;
+}
+
+function parseNullableInt(val: string): number | null {
+  if (val.trim() === "") return null;
+  const parsed = Number.parseInt(val, 10);
+  return Number.isNaN(parsed) ? null : parsed;
+}
+
+function parseNullableFloat(val: string): number | null {
+  if (val.trim() === "") return null;
+  const parsed = Number.parseFloat(val);
+  return Number.isNaN(parsed) ? null : parsed;
+}
+
 export default function AddPropertyForm() {
-  const [form, setForm] = useState({
+  const router = useRouter();
+
+  const [form, setForm] = useState<PropertyFormState>({
     title: "",
-    operation: "sale",
-    propertyType: "apartment",
-    status: "available",
+    operation: "SALE",
+    propertyType: "APARTMENT",
+    status: "AVAILABLE",
     price: "",
     currency: "MXN",
     address: "",
@@ -41,6 +78,8 @@ export default function AddPropertyForm() {
 
   const [photos, setPhotos] = useState<PhotoPreview[]>([]);
   const photosRef = useRef<PhotoPreview[]>([]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     photosRef.current = photos;
@@ -59,6 +98,7 @@ export default function AddPropertyForm() {
   ) => {
     const { name, value } = e.target;
     setForm((prev) => ({ ...prev, [name]: value }));
+    if (errorMsg) setErrorMsg(null);
   };
 
   const handlePhotos = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -80,10 +120,76 @@ export default function AddPropertyForm() {
     });
   };
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    console.log("Payload:", { ...form, photos });
+    if (isSubmitting) return;
+
+    const numericPrice = Number.parseFloat(form.price);
+    if (!form.title.trim()) {
+      setErrorMsg("El título de la propiedad es obligatorio.");
+      return;
+    }
+    if (Number.isNaN(numericPrice) || numericPrice < 0) {
+      setErrorMsg("Ingresa un precio válido.");
+      return;
+    }
+
+    const locationParts = [
+      form.address.trim(),
+      form.neighborhood.trim(),
+      form.city.trim(),
+    ].filter(Boolean);
+
+    const payload = {
+      title: form.title.trim(),
+      description: form.description.trim(),
+      operation: form.operation,
+      type: form.propertyType,
+      status: form.status,
+      price: numericPrice,
+      currency: form.currency,
+      location: locationParts.join(", ") || "Sin ubicación especificada",
+      bedrooms: parseNullableInt(form.bedrooms),
+      bathrooms: parseNullableFloat(form.bathrooms),
+      parking: parseNullableInt(form.parking),
+      areaSqm: parseNullableFloat(form.areaSqm),
+      images: [], // Se llenará cuando conectes la subida a S3/storage
+      metadata: {
+        address: form.address.trim() || null,
+        neighborhood: form.neighborhood.trim() || null,
+        city: form.city.trim() || null,
+      },
+    };
+
+    try {
+      setIsSubmitting(true);
+      setErrorMsg(null);
+
+      const res = await fetch("/api/properties", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        setErrorMsg(data.error || "No se pudo guardar la propiedad.");
+        return;
+      }
+
+      router.push("/properties");
+      router.refresh();
+    } catch {
+      setErrorMsg("Error de red al intentar guardar la propiedad.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
+
+  const previewLocation =
+    [form.neighborhood.trim(), form.city.trim()].filter(Boolean).join(", ") ||
+    "—";
 
   return (
     <div className="max-w-7xl mx-auto pb-6 sm:pb-0">
@@ -118,13 +224,23 @@ export default function AddPropertyForm() {
           <button
             type="submit"
             form="property-form"
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:py-1.5 text-xs font-medium text-white bg-zinc-900 hover:bg-zinc-800 rounded-md transition cursor-pointer"
+            disabled={isSubmitting}
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:py-1.5 text-xs font-medium text-white bg-zinc-900 hover:bg-zinc-800 disabled:opacity-50 rounded-md transition cursor-pointer"
           >
             <Check className="w-3.5 h-3.5" />
-            <span>Guardar propiedad</span>
+            <span>{isSubmitting ? "Guardando..." : "Guardar propiedad"}</span>
           </button>
         </div>
       </div>
+
+      {errorMsg && (
+        <div
+          role="alert"
+          className="mb-4 px-4 py-3 rounded-md bg-red-50 border border-red-200 text-xs font-medium text-red-800"
+        >
+          {errorMsg}
+        </div>
+      )}
 
       {/* Grid desktop: Formulario izquierda + Vista previa derecha */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -142,8 +258,8 @@ export default function AddPropertyForm() {
               <div className="inline-flex p-0.5 bg-zinc-100 border border-zinc-200/80 rounded-md">
                 {(
                   [
-                    { id: "sale", label: "Venta" },
-                    { id: "rent", label: "Renta" },
+                    { id: "SALE", label: "Venta" },
+                    { id: "RENT", label: "Renta" },
                   ] as const
                 ).map((op) => (
                   <button
@@ -181,10 +297,9 @@ export default function AddPropertyForm() {
                 value={form.propertyType}
                 onChange={handleChange}
                 options={[
-                  { value: "apartment", label: "Departamento" },
-                  { value: "house", label: "Casa" },
-                  { value: "land", label: "Terreno" },
-                  { value: "commercial", label: "Comercial" },
+                  { value: "APARTMENT", label: "Departamento" },
+                  { value: "HOUSE", label: "Casa" },
+                  { value: "LAND", label: "Terreno" },
                 ]}
               />
 
@@ -196,9 +311,9 @@ export default function AddPropertyForm() {
                 value={form.status}
                 onChange={handleChange}
                 options={[
-                  { value: "available", label: "Disponible" },
-                  { value: "reserved", label: "Reservada" },
-                  { value: "draft", label: "Borrador" },
+                  { value: "AVAILABLE", label: "Disponible" },
+                  { value: "PENDING", label: "Apartada" },
+                  { value: "OCCUPIED", label: "Ocupada" },
                 ]}
               />
 
@@ -211,6 +326,7 @@ export default function AddPropertyForm() {
                 onChange={handleChange}
                 placeholder="2,450,000"
                 prefix={<DollarSign className="w-3.5 h-3.5" />}
+                required
               />
 
               <FormField
@@ -298,6 +414,7 @@ export default function AddPropertyForm() {
                 label="Superficie (m²)"
                 name="areaSqm"
                 type="number"
+                step="0.01"
                 value={form.areaSqm}
                 onChange={handleChange}
                 placeholder="0"
@@ -378,10 +495,11 @@ export default function AddPropertyForm() {
           <div className="flex sm:hidden flex-col gap-2 p-5 bg-zinc-50/70 rounded-b-lg">
             <button
               type="submit"
-              className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-medium text-white bg-zinc-900 hover:bg-zinc-800 rounded-md transition cursor-pointer"
+              disabled={isSubmitting}
+              className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-medium text-white bg-zinc-900 hover:bg-zinc-800 disabled:opacity-50 rounded-md transition cursor-pointer"
             >
               <Check className="w-3.5 h-3.5" />
-              <span>Guardar propiedad</span>
+              <span>{isSubmitting ? "Guardando..." : "Guardar propiedad"}</span>
             </button>
             <Link
               href="/properties"
@@ -400,7 +518,7 @@ export default function AddPropertyForm() {
                 Vista previa en catálogo
               </span>
               <span className="px-2 py-0.5 text-[11px] font-medium bg-zinc-100 text-zinc-700 rounded border border-zinc-200/70">
-                {form.operation === "sale" ? "Venta" : "Renta"}
+                {form.operation === "SALE" ? "Venta" : "Renta"}
               </span>
             </div>
 
@@ -438,8 +556,7 @@ export default function AddPropertyForm() {
                     <span>Ubicación</span>
                   </span>
                   <span className="font-medium text-zinc-700 truncate max-w-[180px]">
-                    {[form.neighborhood, form.city].filter(Boolean).join(", ") ||
-                      "—"}
+                    {previewLocation}
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
