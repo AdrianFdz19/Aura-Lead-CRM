@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   UserPlus,
   Mail,
@@ -13,17 +14,19 @@ import {
   UserX,
   Activity,
 } from 'lucide-react';
-import AddAgentForm from '@/app/components/AddAgentForm';
 import { useStore } from '@/store/useStore';
 import { TeamUser } from '@/app/types/user';
+import { useToast } from '@/app/components/ToastProvider';
 import Link from 'next/link';
 
 export default function TeamPage() {
+  const router = useRouter();
+  const { showToast } = useToast();
+
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
-  const [isAddAgentModalOpen, setIsAddAgentModalOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   const team: TeamUser[] = useStore((state) => state.team);
@@ -59,13 +62,30 @@ export default function TeamPage() {
     });
   }, [team, searchTerm, roleFilter, statusFilter]);
 
-  const toggleMenu = (memberId: string) => {
+  const toggleMenu = (e: React.MouseEvent, memberId: string) => {
+    e.stopPropagation();
     setOpenMenuId(openMenuId === memberId ? null : memberId);
+  };
+
+  const handleCardClick = (memberId: string) => {
+    router.push(`/team/${memberId}`);
+  };
+
+  const handleCardKeyDown = (
+    e: React.KeyboardEvent<HTMLDivElement>,
+    memberId: string
+  ) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      router.push(`/team/${memberId}`);
+    }
   };
 
   // Eliminar a un agente del equipo
   const deleteAgent = useCallback(
-    async (agentId: string) => {
+    async (e: React.MouseEvent, agentId: string) => {
+      e.stopPropagation();
+
       if (
         !window.confirm(
           '¿Estás seguro de que quieres eliminar a este agente? Esta acción es irreversible y liberará sus leads asignados.'
@@ -82,18 +102,29 @@ export default function TeamPage() {
         if (res.ok) {
           removeAgentFromStore(agentId);
           setOpenMenuId(null);
+          showToast({
+            title: 'Listo',
+            message: 'Agente eliminado del equipo.',
+            variant: 'success',
+          });
         } else {
           const errorData = await res.json();
-          alert(
-            `Error al eliminar el agente: ${errorData.error || 'Inténtalo de nuevo.'}`
-          );
+          showToast({
+            title: 'No se pudo eliminar',
+            message: errorData.error || 'Inténtalo de nuevo.',
+            variant: 'error',
+          });
         }
       } catch (err) {
         console.error('Error de red o de cliente:', err);
-        alert('Ocurrió un error de conexión. Por favor, inténtalo de nuevo.');
+        showToast({
+          title: 'Error de conexión',
+          message: 'Ocurrió un error al intentar eliminar el agente.',
+          variant: 'error',
+        });
       }
     },
-    [removeAgentFromStore]
+    [removeAgentFromStore, showToast]
   );
 
   return (
@@ -115,14 +146,13 @@ export default function TeamPage() {
         </div>
 
         {currentUser?.role === 'ADMIN' && (
-          <button
-            type="button"
-            onClick={() => setIsAddAgentModalOpen(true)}
+          <Link
+            href="/team/new"
             className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shadow-2xs transition cursor-pointer"
           >
             <UserPlus size={15} />
             <span>Agregar agente</span>
-          </button>
+          </Link>
         )}
       </div>
 
@@ -174,17 +204,21 @@ export default function TeamPage() {
 
           const initials = member.name
             ? member.name
-                .split(' ')
-                .map((n: string) => n[0])
-                .join('')
-                .substring(0, 2)
-                .toUpperCase()
+              .split(' ')
+              .map((n: string) => n[0])
+              .join('')
+              .substring(0, 2)
+              .toUpperCase()
             : 'US';
 
           return (
             <div
               key={member.id}
-              className="bg-white border border-zinc-200/80 rounded-2xl shadow-[0_2px_10px_rgba(0,0,0,0.03)] hover:border-blue-500/40 hover:shadow-[0_8px_24px_rgba(15,23,42,0.06)] p-4 flex flex-col justify-between gap-4 transition-all duration-200"
+              role="button"
+              tabIndex={0}
+              onClick={() => handleCardClick(member.id)}
+              onKeyDown={(e) => handleCardKeyDown(e, member.id)}
+              className="bg-white border border-zinc-200/80 rounded-2xl shadow-[0_2px_10px_rgba(0,0,0,0.03)] hover:border-blue-500/40 hover:shadow-[0_8px_24px_rgba(15,23,42,0.06)] active:scale-[0.985] active:bg-zinc-50/90 active:border-blue-500/50 active:shadow-[0_2px_8px_rgba(15,23,42,0.04)] p-4 flex flex-col justify-between gap-4 transition-all duration-150 ease-out cursor-pointer focus:outline-none focus:border-blue-500"
             >
               {/* 1. Arriba: Avatar a la izquierda + Nombre y Rol + Píldora y menú a la derecha */}
               <div className="flex items-start justify-between gap-2">
@@ -218,11 +252,10 @@ export default function TeamPage() {
 
                 <div className="flex items-center gap-1 shrink-0">
                   <span
-                    className={`inline-flex items-center px-2 py-0.5 text-[11px] font-semibold rounded-full border ${
-                      isActive
+                    className={`inline-flex items-center px-2 py-0.5 text-[11px] font-semibold rounded-full border ${isActive
                         ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                         : 'bg-zinc-100 text-zinc-600 border-zinc-200'
-                    }`}
+                      }`}
                   >
                     {statusLabel}
                   </span>
@@ -230,10 +263,11 @@ export default function TeamPage() {
                   <div
                     className="relative"
                     ref={openMenuId === member.id ? menuRef : null}
+                    onClick={(e) => e.stopPropagation()}
                   >
                     <button
                       type="button"
-                      onClick={() => toggleMenu(member.id)}
+                      onClick={(e) => toggleMenu(e, member.id)}
                       aria-label="Acciones del miembro"
                       className="p-1.5 text-slate-400 hover:text-zinc-900 hover:bg-zinc-100 rounded-xl transition cursor-pointer"
                     >
@@ -246,22 +280,29 @@ export default function TeamPage() {
                           <>
                             <Link
                               href={`/team/${member.id}`}
+                              onClick={() => setOpenMenuId(null)}
                               className="flex items-center gap-2.5 w-full px-3 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900 rounded-xl transition-colors"
                             >
                               <User size={14} className="text-slate-400" />
                               <span>Ver perfil</span>
                             </Link>
-                            <button
-                              type="button"
-                              className="flex items-center gap-2.5 w-full px-3 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900 rounded-xl transition-colors cursor-pointer"
+                            <Link
+                              href={`/team/${member.id}/edit`}
+                              onClick={() => setOpenMenuId(null)}
+                              className="flex items-center gap-2.5 w-full px-3 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900 rounded-xl transition-colors"
                             >
                               <Edit size={14} className="text-slate-400" />
-                              <span>Editar rol</span>
-                            </button>
+                              <span>Editar agente</span>
+                            </Link>
                           </>
                         )}
                         <button
                           type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setOpenMenuId(null);
+                            router.push(`/team/${member.id}`);
+                          }}
                           className="flex items-center gap-2.5 w-full px-3 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900 rounded-xl transition-colors cursor-pointer"
                         >
                           <Activity size={14} className="text-slate-400" />
@@ -273,7 +314,7 @@ export default function TeamPage() {
                             <div className="border-t border-zinc-100 my-1" />
                             <button
                               type="button"
-                              onClick={() => deleteAgent(member.id)}
+                              onClick={(e) => deleteAgent(e, member.id)}
                               disabled={currentUser.id === member.id}
                               className="flex items-center gap-2.5 w-full px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50/80 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-transparent transition-colors cursor-pointer"
                               title={
@@ -301,6 +342,7 @@ export default function TeamPage() {
               <div className="bg-slate-50/90 border border-slate-100 rounded-xl p-3 space-y-1.5">
                 <a
                   href={`mailto:${member.email}`}
+                  onClick={(e) => e.stopPropagation()}
                   className="flex items-center gap-2 text-xs text-slate-600 hover:text-blue-600 transition-colors truncate"
                 >
                   <Mail size={13} className="text-slate-400 shrink-0" />
@@ -309,6 +351,7 @@ export default function TeamPage() {
                 {member.phone ? (
                   <a
                     href={`tel:${member.phone}`}
+                    onClick={(e) => e.stopPropagation()}
                     className="flex items-center gap-2 text-xs text-slate-600 hover:text-blue-600 transition-colors"
                   >
                     <Phone size={13} className="text-slate-400 shrink-0" />
@@ -345,49 +388,6 @@ export default function TeamPage() {
           );
         })}
       </div>
-
-      {/* Modal para Agregar Nuevo Agente */}
-      {isAddAgentModalOpen && (
-        <div className="fixed inset-0 bg-zinc-950/50 z-50 flex items-center justify-center p-4">
-          <div
-            className="bg-white rounded-2xl border border-zinc-200/80 shadow-[0_16px_40px_rgba(15,23,42,0.16)] w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="p-5 sm:p-6 border-b border-zinc-100">
-              <h2 className="text-lg font-bold text-zinc-900 tracking-tight">
-                Registrar nuevo agente
-              </h2>
-              <p className="text-xs sm:text-[13px] text-slate-500 mt-1">
-                Completa los datos para invitar a un nuevo miembro al equipo.
-              </p>
-            </div>
-
-            <div className="overflow-y-auto flex-1">
-              <AddAgentForm
-                onClose={() => {
-                  setIsAddAgentModalOpen(false);
-                }}
-              />
-            </div>
-
-            <div className="p-4 sm:px-6 border-t border-zinc-100 bg-zinc-50/70 flex justify-end gap-2.5">
-              <button
-                type="button"
-                onClick={() => setIsAddAgentModalOpen(false)}
-                className="px-4 py-2 bg-white border border-zinc-200/90 text-zinc-700 rounded-xl text-xs font-semibold hover:bg-zinc-50 transition-colors cursor-pointer"
-              >
-                Cancelar
-              </button>
-              <label
-                htmlFor="add-agent-submit-button"
-                className="cursor-pointer px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-semibold hover:bg-blue-700 shadow-2xs transition-colors"
-              >
-                Crear agente
-              </label>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

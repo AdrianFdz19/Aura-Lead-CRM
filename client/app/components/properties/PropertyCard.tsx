@@ -109,10 +109,18 @@ export default function PropertyCard({ property, onSelect }: PropertyCardProps) 
 
   return (
     <article
+      role="button"
+      tabIndex={0}
       onClick={() => onSelect(property.id)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onSelect(property.id);
+        }
+      }}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
-      className="group bg-white rounded-2xl border border-zinc-200/80 shadow-[0_2px_10px_rgba(0,0,0,0.03)] hover:border-blue-500/40 hover:shadow-[0_8px_24px_rgba(15,23,42,0.07)] transition-all duration-200 overflow-hidden cursor-pointer flex flex-col"
+      className="group bg-white rounded-2xl border border-zinc-200/80 shadow-[0_2px_10px_rgba(0,0,0,0.03)] hover:border-blue-500/40 hover:shadow-[0_8px_24px_rgba(15,23,42,0.07)] active:scale-[0.985] active:bg-zinc-50/90 active:border-blue-500/50 active:shadow-[0_2px_8px_rgba(15,23,42,0.04)] transition-all duration-150 ease-out overflow-hidden cursor-pointer flex flex-col focus:outline-none focus:border-blue-500"
     >
       {/* Imagen grande con deslizamiento horizontal de izquierda a derecha */}
       <div className="relative aspect-16/10 w-full bg-zinc-100 overflow-hidden">
@@ -163,11 +171,10 @@ export default function PropertyCard({ property, onSelect }: PropertyCardProps) 
             {gallery.map((_, idx) => (
               <span
                 key={`${property.id}-dot-${idx}`}
-                className={`h-1.5 rounded-full transition-all duration-300 ${
-                  idx === activeIndex
+                className={`h-1.5 rounded-full transition-all duration-300 ${idx === activeIndex
                     ? "w-4 bg-blue-600 shadow-2xs"
                     : "w-1.5 bg-white/80"
-                }`}
+                  }`}
               />
             ))}
           </div>
