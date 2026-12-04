@@ -1,0 +1,28 @@
+{
+  "object": "whatsapp_business_account",
+  "entry": [
+    {
+      "id": "WABA_ID_DEL_TENANT",
+      "changes": [
+        {
+          "field": "messages",
+          "value": {
+            "messaging_product": "whatsapp",
+            "metadata": {
+              "display_phone_number": "16505551111",
+              "phone_number_id": "123456123"
+            },
+            "statuses": [
+              {
+                "id": "ABGGFlA5Fpa",
+                "status": "read",
+                "timestamp": "1504903020",
+                "recipient_id": "16315551181"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

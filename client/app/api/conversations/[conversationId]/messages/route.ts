@@ -85,17 +85,17 @@ export async function POST(
             };
         }
 
-        // 1. Prisma consulta incluyendo la configuración de WhatsApp
-        const conversation = await prisma.conversation.findUnique({
+        // 1. Buscar conversación con validación estricta de tenant y rol
+        const conversation = await prisma.conversation.findFirst({
             where: conversationQuery,
             include: {
                 lead: true,
                 tenant: {
                     include: {
-                        whatsappConfig: true
-                    }
-                }
-            }
+                        whatsappConfig: true,
+                    },
+                },
+            },
         });
 
         if (!conversation || !conversation.tenant.whatsappConfig) {
@@ -140,15 +140,33 @@ export async function POST(
         }
 
         // 4. Persistir en tu BD
+
+        const now = new Date();
+        const metaMessageId = data?.messages?.[0]?.id ?? null;
+
         const newMessage = await prisma.message.create({
             data: {
                 tenantId: conversation.tenantId,
                 conversationId: conversation.id,
-                messageText: messageText,
+                messageText: messageText.trim(),
                 senderType: 'AGENT',
-                metaMessageId: data.messages[0].id
-            }
+                senderId: session.userId,
+                metaMessageId,
+                status: 'sent',
+                createdAt: now,
+            },
         });
+
+        await Promise.all([
+            prisma.conversation.update({
+                where: { id: conversation.id },
+                data: { lastMessageAt: now, isOpen: true },
+            }),
+            prisma.lead.update({
+                where: { id: conversation.lead.id },
+                data: { lastMessage: messageText.trim() },
+            }),
+        ]);
 
         return NextResponse.json(newMessage);
     } catch (error) {

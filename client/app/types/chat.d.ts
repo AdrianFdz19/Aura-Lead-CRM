@@ -1,10 +1,9 @@
-
-
 export interface Message {
   id: string;
-  messageText: string;
-  senderType: 'LEAD' | 'AGENT' | 'SYSTEM';
   conversationId: string;
-  metaMessageId?: string | null;
-  status?: 'sent' | 'delivered' | 'read'; 
+  messageText: string;
+  senderType: 'LEAD' | 'AGENT' | 'SYSTEM' | string;
+  status?: 'sent' | 'delivered' | 'read' | string;
+  isReadByAgent?: boolean;
+  createdAt?: string | Date | null;
 }

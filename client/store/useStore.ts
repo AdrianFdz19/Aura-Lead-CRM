@@ -8,6 +8,7 @@ const initialState = {
   leads: [],
   messages: {},
   conversations: [],
+  activeConversationId: null as string | null,
   currentUser: undefined, // Lo inicializamos como undefined, se hidratará al cargar
   team: [], // El equipo también se puede cargar desde la API
 };
@@ -32,6 +33,10 @@ interface AppStore {
 
   sendMessage: (conversationId: string, text: string) => Promise<void>;
   updateMessageStatus: (conversationId: string, messageId: string, status: 'sent' | 'delivered' | 'read') => void;
+  markConversationAsRead: (conversationId: string) => Promise<void>;
+
+  activeConversationId: string | null;
+  setActiveConversationId: (conversationId: string | null) => void;
 
   handleIncomingMessage: (payload: { message: Message, conversation: any, lead: any }) => void;
   replaceTempMessage: (conversationId: string, tempId: string, finalMessage: Message) => void;
@@ -71,6 +76,44 @@ export const useStore = create<AppStore>((set) => ({
   updateAgent: (updatedAgent) => set((state) => ({
     team: state.team.map((member) => member.id === updatedAgent.id ? updatedAgent : member)
   })),
+
+  markConversationAsRead: async (conversationId: string) => {
+    set((state) => {
+      const convMessages = state.messages[conversationId] || [];
+      const updatedMessages = convMessages.map((msg) =>
+        msg.senderType === "LEAD" ? { ...msg, isReadByAgent: true } : msg
+      );
+
+      const updatedConversations = state.conversations.map((conv) => {
+        if (conv.id !== conversationId) return conv;
+        const updatedPreviewMsgs = (conv.messages || []).map((msg: any) =>
+          msg.senderType === "LEAD" ? { ...msg, isReadByAgent: true } : msg
+        );
+        return {
+          ...conv,
+          messages: updatedPreviewMsgs,
+        };
+      });
+
+      return {
+        messages: {
+          ...state.messages,
+          [conversationId]: updatedMessages,
+        },
+        conversations: updatedConversations,
+      };
+    });
+
+    try {
+      await fetch(`/api/conversations/${conversationId}/read`, {
+        method: "PATCH",
+      });
+    } catch (error) {
+      console.error("Error al persistir lectura de conversación:", error);
+    }
+  },
+
+  setActiveConversationId: (conversationId) => set({ activeConversationId: conversationId }),
 
   // Acción de reseteo: vuelve todo a los valores definidos en initialState
   reset: () => set(initialState),
@@ -114,56 +157,85 @@ export const useStore = create<AppStore>((set) => ({
     } catch (error) {
       console.error('Error enviando mensaje:', error);
       // Revertir si falla
-      set(state => ({ messages: { ...state.messages, [conversationId]: state.messages[conversationId].filter(m => m.id !== tempMessage.id) } }));
+      set(state => ({ messages: { ...state.messages, [conversationId]: (state.messages[conversationId] || []).filter(m => m.id !== tempMessage.id) } }));
     }
   },
 
-  handleIncomingMessage: (payload) => set((state) => {
+  handleIncomingMessage: (payload) => {
     const { message, conversation, lead } = payload;
+    const isChatCurrentlyOpen =
+      useStore.getState().activeConversationId === conversation.id;
 
-    const leadExists = state.leads.some((l) => l.id === lead.id);
-    const updatedLeads = leadExists
-      ? state.leads.map((l) => l.id === lead.id ? { ...l, lastMessage: message.messageText } : l)
-      : [...state.leads, { lastMessage: message.messageText, status: lead.status || 'NEW', ...lead }];
+    const normalizedMessage: Message = {
+      ...message,
+      isReadByAgent: isChatCurrentlyOpen ? true : Boolean(message.isReadByAgent),
+    };
 
-    let updatedConversations;
-    const conversationExists = state.conversations.some(c => c.id === conversation.id);
+    set((state) => {
+      const leadExists = state.leads.some((l) => l.id === lead.id);
+      const updatedLeads = leadExists
+        ? state.leads.map((l) =>
+          l.id === lead.id
+            ? { ...l, lastMessage: normalizedMessage.messageText }
+            : l
+        )
+        : [
+          ...state.leads,
+          {
+            lastMessage: normalizedMessage.messageText,
+            status: lead.status || "NEW",
+            ...lead,
+          },
+        ];
 
-    if (conversationExists) {
-      const otherConversations = state.conversations.filter(c => c.id !== conversation.id);
-      const existingConv = state.conversations.find(c => c.id === conversation.id)!;
-      const updatedConv = {
-        ...existingConv,
-        lastMessageAt: conversation.lastMessageAt,
-        messages: [message],
+      const existingConv = state.conversations.find((c) => c.id === conversation.id);
+      const otherConversations = state.conversations.filter(
+        (c) => c.id !== conversation.id
+      );
+
+      const updatedConv = existingConv
+        ? {
+          ...existingConv,
+          lastMessageAt: conversation.lastMessageAt,
+          messages: [normalizedMessage],
+        }
+        : {
+          id: conversation.id,
+          lastMessageAt: conversation.lastMessageAt,
+          lead: { name: lead.name, waId: lead.waId },
+          messages: [normalizedMessage],
+        };
+
+      const currentChatMessages = state.messages[conversation.id] || [];
+      const messageAlreadyExists = currentChatMessages.some(
+        (msg) => msg.id === normalizedMessage.id
+      );
+
+      const updatedMessages = {
+        ...state.messages,
+        [conversation.id]: messageAlreadyExists
+          ? currentChatMessages.map((msg) =>
+            msg.id === normalizedMessage.id ? normalizedMessage : msg
+          )
+          : [...currentChatMessages, normalizedMessage],
       };
-      updatedConversations = [updatedConv, ...otherConversations];
-    } else {
-      const newConversation = {
-        id: conversation.id,
-        lastMessageAt: conversation.lastMessageAt,
-        lead: { name: lead.name, waId: lead.waId },
-        messages: [message],
+
+      return {
+        leads: updatedLeads,
+        messages: updatedMessages,
+        conversations: [updatedConv, ...otherConversations],
       };
-      updatedConversations = [newConversation, ...state.conversations];
+    });
+
+    // Si el usuario ya está viendo esa conversación, persistimos la lectura en BD
+    if (isChatCurrentlyOpen) {
+      void fetch(`/api/conversations/${conversation.id}/read`, {
+        method: "PATCH",
+      }).catch((err) =>
+        console.error("Error marcando lectura en tiempo real:", err)
+      );
     }
-
-    const currentChatMessages = state.messages[conversation.id] || [];
-    const messageAlreadyExists = currentChatMessages.some((msg) => msg.id === message.id);
-
-    const updatedMessages = {
-      ...state.messages,
-      [conversation.id]: messageAlreadyExists
-        ? currentChatMessages
-        : [...currentChatMessages, message]
-    };
-
-    return {
-      leads: updatedLeads,
-      messages: updatedMessages,
-      conversations: updatedConversations
-    };
-  }),
+  },
 
   updateMessageStatus: (conversationId: string, messageId: string, status: 'sent' | 'delivered' | 'read') => {
     set((state) => {

@@ -1,19 +1,27 @@
-"use client"
+"use client";
 
-import { Search } from 'lucide-react';
-import { useStore } from '@/store/useStore';
-import { formatDate } from '../../utils/formatDate';
-import { SidebarSkeleton } from './SidebarSkeleton';
+import { MessageSquare, Search } from "lucide-react";
+import { formatDate } from "../../utils/formatDate";
+import { SidebarSkeleton } from "./SidebarSkeleton";
 
-interface ChatSidebar {
+interface ChatSidebarProps {
     selectedChat: any;
     handleSelectChat: (conv: any) => void;
     searchTerm: string;
-    setSearchTerm: (e: any) => void;
-    setActiveFilter: (param: string) => void;
-    activeFilter: string;
-    filteredConversations: any[],
+    setSearchTerm: (value: string) => void;
+    setActiveFilter: (filter: "All" | "Unread") => void;
+    activeFilter: "All" | "Unread";
+    filteredConversations: any[];
+    isLoading: boolean;
 }
+
+const AVATAR_STYLES = [
+    "bg-blue-50 text-blue-700 border-blue-200/80",
+    "bg-emerald-50 text-emerald-700 border-emerald-200/80",
+    "bg-amber-50 text-amber-800 border-amber-200/80",
+    "bg-cyan-50 text-cyan-700 border-cyan-200/80",
+    "bg-zinc-100 text-zinc-700 border-zinc-200/80",
+];
 
 export default function ChatSidebar({
     selectedChat,
@@ -23,100 +31,156 @@ export default function ChatSidebar({
     setActiveFilter,
     activeFilter,
     filteredConversations,
-
-}: ChatSidebar) {
-
-    const { conversations, setConversations, } = useStore();
-
-    const isLoading = conversations.length === 0;
-
+    isLoading,
+}: ChatSidebarProps) {
     const getAvatarColor = (name: string) => {
-        const firstLetter = name.trim()[0]?.toUpperCase() || 'A';
+        const firstLetter = name.trim()[0]?.toUpperCase() || "A";
         const charCode = firstLetter.charCodeAt(0);
-        const colors = [
-            'bg-blue-100 text-blue-700 border-blue-200',
-            'bg-purple-100 text-purple-700 border-purple-200',
-            'bg-pink-100 text-pink-700 border-pink-200',
-            'bg-indigo-100 text-indigo-700 border-indigo-200',
-            'bg-teal-100 text-teal-700 border-teal-200',
-            'bg-orange-100 text-orange-700 border-orange-200',
-        ];
-        return colors[charCode % colors.length];
+        return AVATAR_STYLES[charCode % AVATAR_STYLES.length];
     };
 
     return (
-        <div className={`w-full md:w-1/3 bg-slate-50 border-r border-slate-200 flex flex-col ${selectedChat ? 'hidden md:flex' : 'flex'}`}>
-            <div className="p-6 border-b border-slate-200">
-                <h2 className="font-bold text-slate-900 text-lg">Mensajes</h2>
+        <aside
+            className={`w-full md:w-80 lg:w-96 bg-white border-r border-zinc-200/80 flex flex-col shrink-0 ${selectedChat ? "hidden md:flex" : "flex"
+                }`}
+        >
+            {/* Cabecera */}
+            <div className="px-5 py-4 border-b border-zinc-100 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                    <h2 className="font-bold text-zinc-900 text-base tracking-tight">
+                        Mensajes
+                    </h2>
+                    <span className="px-2 py-0.5 text-[11px] font-semibold tabular-nums bg-slate-50 text-zinc-700 border border-zinc-200/80 rounded-full">
+                        {filteredConversations.length}
+                    </span>
+                </div>
             </div>
 
-            {/* --- INICIO: BÚSQUEDA Y FILTROS --- */}
-            <div className="p-4 space-y-3 border-b border-slate-200">
-                {/* Buscador */}
+            {/* Búsqueda y chips de filtro */}
+            <div className="p-4 space-y-3 border-b border-zinc-100 bg-zinc-50/40">
                 <div className="relative w-full">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" />
+                    <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                         type="text"
                         placeholder="Buscar por nombre..."
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
-                        className="pl-9 pr-4 py-2 bg-white border border-slate-200/80 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 w-full outline-none"
+                        className="w-full pl-9 pr-3.5 py-2 text-xs sm:text-[13px] bg-white border border-zinc-200/90 rounded-xl text-zinc-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 transition"
                     />
                 </div>
-                {/* Filtros rápidos (Chips) */}
+
                 <div className="flex items-center gap-2">
                     <button
-                        onClick={() => setActiveFilter('All')}
-                        className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${activeFilter === 'All' ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-600 hover:bg-slate-300'}`}
+                        type="button"
+                        onClick={() => setActiveFilter("All")}
+                        className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer ${activeFilter === "All"
+                            ? "bg-blue-600 text-white shadow-2xs"
+                            : "bg-white text-slate-600 border border-zinc-200/90 hover:bg-zinc-50 hover:text-zinc-900"
+                            }`}
                     >
                         Todos
                     </button>
                     <button
-                        onClick={() => setActiveFilter('Unread')}
-                        className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${activeFilter === 'Unread' ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-600 hover:bg-slate-300'}`}
+                        type="button"
+                        onClick={() => setActiveFilter("Unread")}
+                        className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer ${activeFilter === "Unread"
+                            ? "bg-blue-600 text-white shadow-2xs"
+                            : "bg-white text-slate-600 border border-zinc-200/90 hover:bg-zinc-50 hover:text-zinc-900"
+                            }`}
                     >
                         No leídos
                     </button>
                 </div>
             </div>
-            {/* --- FIN: BÚSQUEDA Y FILTROS --- */}
 
-            <div className="flex-1 overflow-y-auto">
+            {/* Lista de conversaciones */}
+            <div className="flex-1 overflow-y-auto divide-y divide-zinc-100">
                 {isLoading ? (
                     <SidebarSkeleton />
                 ) : filteredConversations.length > 0 ? (
-                    filteredConversations.map((conv) => (
-                        <div
-                            key={conv.id}
-                            onClick={() => handleSelectChat(conv)}
-                            className={`p-4 border-b border-slate-100/80 cursor-pointer transition-all flex items-center gap-3 ${selectedChat?.id === conv.id
-                                    ? 'bg-white border-l-4 border-l-indigo-500'
-                                    : 'hover:bg-slate-100'
-                                }`}
-                        >
-                            {/* Avatar */}
-                            <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm shrink-0 border ${getAvatarColor(conv.lead.name)}`}>
-                                {conv.lead.name.trim().charAt(0).toUpperCase()}
-                            </div>
+                    filteredConversations.map((conv) => {
+                        const leadName = conv.lead?.name?.trim() || "Sin nombre";
+                        const lastMsg = conv.messages?.[0];
+                        const isSelected = selectedChat?.id === conv.id;
+                        const isUnread =
+                            lastMsg?.senderType === "LEAD" &&
+                            !isSelected &&
+                            lastMsg?.isReadByAgent !== true;
 
-                            {/* Información del Chat */}
-                            <div className="flex-1 min-w-0">
-                                <div className="flex justify-between items-start mb-0.5">
-                                    <span className="font-semibold text-slate-800 text-sm truncate">{conv.lead.name}</span>
-                                    <span className="text-[10px] text-slate-400 shrink-0">{formatDate(conv.lastMessageAt)}</span>
+                        return (
+                            <div
+                                key={conv.id}
+                                role="button"
+                                tabIndex={0}
+                                onClick={() => handleSelectChat(conv)}
+                                onKeyDown={(e) => {
+                                    if (e.key === "Enter" || e.key === " ") {
+                                        e.preventDefault();
+                                        handleSelectChat(conv);
+                                    }
+                                }}
+                                className={`px-4 py-3.5 cursor-pointer transition-all duration-150 ease-out active:bg-zinc-100/80 flex items-center gap-3 focus:outline-none ${isSelected
+                                    ? "bg-blue-50/50 border-l-4 border-l-blue-600 pl-3.5"
+                                    : "hover:bg-zinc-50/90"
+                                    }`}
+                            >
+                                <div
+                                    className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-xs uppercase shrink-0 border ${getAvatarColor(
+                                        leadName
+                                    )}`}
+                                >
+                                    {leadName.charAt(0).toUpperCase()}
                                 </div>
-                                <p className="text-xs text-slate-500 truncate">
-                                    {conv.messages[0]?.messageText || 'Sin mensajes'}
-                                </p>
+
+                                <div className="flex-1 min-w-0">
+                                    <div className="flex items-center justify-between gap-2 mb-0.5">
+                                        <span
+                                            className={`text-xs sm:text-[13px] truncate capitalize ${isUnread
+                                                ? "font-bold text-zinc-900"
+                                                : "font-semibold text-zinc-800"
+                                                }`}
+                                        >
+                                            {leadName}
+                                        </span>
+                                        <span className="text-[11px] text-slate-400 tabular-nums shrink-0">
+                                            {conv.lastMessageAt ? formatDate(conv.lastMessageAt) : ""}
+                                        </span>
+                                    </div>
+
+                                    <div className="flex items-center justify-between gap-2">
+                                        <p
+                                            className={`text-xs truncate ${isUnread
+                                                ? "font-semibold text-zinc-700"
+                                                : "text-slate-500"
+                                                }`}
+                                        >
+                                            {lastMsg?.messageText || "Sin mensajes"}
+                                        </p>
+                                        {isUnread && (
+                                            <span
+                                                aria-label="Mensaje no leído"
+                                                className="w-2 h-2 rounded-full bg-blue-600 shrink-0"
+                                            />
+                                        )}
+                                    </div>
+                                </div>
                             </div>
-                        </div>
-                    ))
+                        );
+                    })
                 ) : (
-                    <div className="p-8 text-center text-sm text-slate-400">
-                        No se encontraron conversaciones.
+                    <div className="p-8 text-center space-y-1.5">
+                        <div className="w-10 h-10 rounded-full bg-slate-100 text-slate-400 mx-auto mb-2 flex items-center justify-center">
+                            <MessageSquare className="w-4 h-4" />
+                        </div>
+                        <p className="text-xs font-semibold text-zinc-800">
+                            No se encontraron conversaciones
+                        </p>
+                        <p className="text-xs text-slate-500">
+                            Prueba ajustando la búsqueda o el filtro activo.
+                        </p>
                     </div>
                 )}
             </div>
-        </div>
-    )
+        </aside>
+    );
 }

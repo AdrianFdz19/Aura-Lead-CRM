@@ -1,116 +1,154 @@
-"use client"
+"use client";
 
-import { useState, useEffect, useMemo } from 'react';
-import Pusher from 'pusher-js';
-import { useStore } from '@/store/useStore';
-import ChatSidebar from './ChatSidebar';
-import ChatWindow from './ChatWindow';
+import { useState, useEffect, useMemo, useCallback } from "react";
+import Pusher from "pusher-js";
+import { useStore } from "@/store/useStore";
+import ChatSidebar from "./ChatSidebar";
+import ChatWindow from "./ChatWindow";
 
 export default function ChatPage({ tenantId }: { tenantId: string }) {
-    // 1. Consumimos el estado directamente del store
-    const {
-        messages: allMessages,
-        conversations,
-        setConversations,
-        handleIncomingMessage,
-        updateMessageStatus
-    } = useStore();
+  const {
+    messages: allMessages,
+    conversations,
+    setConversations,
+    handleIncomingMessage,
+    updateMessageStatus,
+    setActiveConversationId,
+    markConversationAsRead
+  } = useStore();
 
-    // Mantenemos estados locales solo para la UI de navegación y entrada
-    const [selectedChat, setSelectedChat] = useState<any | null>(null);
-    const [searchTerm, setSearchTerm] = useState('');
-    const [activeFilter, setActiveFilter] = useState('All'); // 'All' | 'Unread'
+  const [selectedChat, setSelectedChat] = useState<any | null>(null);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [activeFilter, setActiveFilter] = useState<"All" | "Unread">("All");
+  const [isLoadingConversations, setIsLoadingConversations] = useState(
+    conversations.length === 0
+  );
 
-    useEffect(() => {
-        // Solo cargamos si el store está vacío
-        if (conversations.length === 0) {
-            fetch('/api/conversations')
-                .then(res => res.json())
-                .then(data => {
-                    /* console.log("Datos recibidos de API:", data); */
-                    setConversations(data); // <--- ESTO GUARDARÁ LOS DATOS EN EL STORE
-                });
-        }
-    }, [conversations.length, setConversations]);
+  useEffect(() => {
+    let active = true;
 
-    // Memoizamos las conversaciones filtradas para optimizar el renderizado
-    const filteredConversations = useMemo(() => {
-        return conversations.filter(conv => {
-            // Filtro de búsqueda por nombre
-            const searchMatch = conv.lead.name.toLowerCase().includes(searchTerm.toLowerCase());
+    if (conversations.length === 0) {
+      setIsLoadingConversations(true);
+    }
 
-            // Filtro de no leídos (asumiendo que si el último mensaje es del LEAD, está "no leído" por el agente)
-            const lastMessage = conv.messages?.[0];
-            const isUnread = lastMessage?.senderType === 'LEAD';
-            const filterMatch = activeFilter === 'All' || (activeFilter === 'Unread' && isUnread);
+    fetch("/api/conversations", { cache: "no-store" })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        return res.json();
+      })
+      .then((data) => {
+        if (!active || !data) return;
+        const list = Array.isArray(data)
+          ? data
+          : Array.isArray(data.items)
+            ? data.items
+            : [];
+        setConversations(list);
+      })
+      .catch((err) => {
+        console.error("Error al cargar conversaciones:", err);
+      })
+      .finally(() => {
+        if (active) setIsLoadingConversations(false);
+      });
 
-            return searchMatch && filterMatch;
-        });
-    }, [conversations, searchTerm, activeFilter]);
-
-
-
-    // Suscripción Pusher centralizada
-    useEffect(() => {
-        const pusherClient = new Pusher(process.env.NEXT_PUBLIC_PUSHER_KEY!, {
-            cluster: process.env.NEXT_PUBLIC_PUSHER_CLUSTER!,
-        });
-
-        const channel = pusherClient.subscribe(`tenant-${tenantId}`);
-        channel.bind('new-message', (data: any) => {
-            handleIncomingMessage(data);
-        });
-
-        // NUEVO: Evento para actualizar los checks de leído/entregado
-        channel.bind('message-status-update', (data: { messageId: string; conversationId: string; status: 'sent' | 'delivered' | 'read' }) => {
-            updateMessageStatus(data.conversationId, data.messageId, data.status);
-        });
-
-        return () => {
-            pusherClient.unsubscribe(`tenant-${tenantId}`);
-            pusherClient.disconnect();
-        };
-    }, [handleIncomingMessage, tenantId]);
-
-    // 2. Cargar mensajes cuando se selecciona un chat
-    const handleSelectChat = async (conv: any) => {
-        setSelectedChat(conv);
-        // Si no tenemos los mensajes en el store, los cargamos
-        if (!allMessages[conv.id]) {
-            const res = await fetch(`/api/conversations/${conv.id}/messages`);
-            const data = await res.json();
-            // Necesitarías una acción setMessages en tu store
-            useStore.getState().setMessages(conv.id, data);
-        }
+    return () => {
+      active = false;
     };
+  }, [conversations.length, setConversations]);
 
-    return (
-        // Eliminamos max-w-[1400px] y mx-auto para que ocupe todo el espacio disponible.
-        <div className="h-[calc(100vh-128px)] md:h-full bg-white rounded-2xl shadow-sm border border-slate-100 flex overflow-hidden"> {/* Mantenemos el fondo general blanco */}
+  const filteredConversations = useMemo(() => {
+    const normalizedSearch = searchTerm.trim().toLowerCase();
 
-            {/* COLUMNA IZQUIERDA: Lista de chats 
-                - En móvil: Se oculta si hay un chat seleccionado (selectedChat es true).
-                - En escritorio (md): Siempre visible (w-1/3).
-            */}
-            {/* Columna Izquierda: Lista de chats */}
-            <ChatSidebar
-                selectedChat={selectedChat}
-                handleSelectChat={handleSelectChat}
-                searchTerm={searchTerm}
-                setSearchTerm={setSearchTerm}
-                setActiveFilter={setActiveFilter}
-                activeFilter={activeFilter}
-                filteredConversations={filteredConversations}
-            />
+    return conversations.filter((conv: any) => {
+      const leadName = (conv.lead?.name || "").toLowerCase();
+      const searchMatch =
+        normalizedSearch === "" || leadName.includes(normalizedSearch);
 
-            {/* COLUMNA DERECHA: Chat abierto 
-                - En móvil: Se oculta si NO hay chat seleccionado.
-                - En escritorio (md): Siempre visible.
-            */}
-            <ChatWindow
-                selectedChat={selectedChat}
-                setSelectedChat={setSelectedChat}
-            />
-        </div>
+      const lastMessage = conv.messages?.[0];
+      const isUnread = lastMessage?.senderType === "LEAD";
+      const filterMatch =
+        activeFilter === "All" || (activeFilter === "Unread" && isUnread);
+
+      return searchMatch && filterMatch;
+    });
+  }, [conversations, searchTerm, activeFilter]);
+
+  useEffect(() => {
+    if (!tenantId) return;
+
+    const pusherClient = new Pusher(process.env.NEXT_PUBLIC_PUSHER_KEY!, {
+      cluster: process.env.NEXT_PUBLIC_PUSHER_CLUSTER!,
+    });
+
+    const channel = pusherClient.subscribe(`tenant-${tenantId}`);
+
+    channel.bind("new-message", (data: any) => {
+      handleIncomingMessage(data);
+    });
+
+    channel.bind(
+      "message-status-update",
+      (data: {
+        messageId: string;
+        conversationId: string;
+        status: "sent" | "delivered" | "read";
+      }) => {
+        updateMessageStatus(data.conversationId, data.messageId, data.status);
+      }
     );
+
+    return () => {
+      channel.unbind_all();
+      pusherClient.unsubscribe(`tenant-${tenantId}`);
+      pusherClient.disconnect();
+    };
+  }, [tenantId, handleIncomingMessage, updateMessageStatus]);
+
+  const handleSelectChat = useCallback(
+    async (conv: any) => {
+      setSelectedChat(conv);
+      markConversationAsRead(conv.id);
+      setActiveConversationId(conv.id);
+
+      if (!allMessages[conv.id]) {
+        try {
+          const res = await fetch(`/api/conversations/${conv.id}/messages`, {
+            cache: "no-store",
+          });
+          if (!res.ok) return;
+          const data = await res.json();
+          const msgs = Array.isArray(data)
+            ? data
+            : Array.isArray(data.items)
+              ? data.items
+              : [];
+          useStore.getState().setMessages(conv.id, msgs);
+        } catch (err) {
+          console.error("Error al cargar mensajes de la conversación:", err);
+        }
+      }
+    },
+    [allMessages]
+  );
+
+  return (
+    <div className="h-[calc(100vh-128px)] md:h-[calc(100vh-112px)] bg-white rounded-2xl border border-zinc-200/80 shadow-[0_2px_10px_rgba(0,0,0,0.03)] flex overflow-hidden">
+      <ChatSidebar
+        selectedChat={selectedChat}
+        handleSelectChat={handleSelectChat}
+        searchTerm={searchTerm}
+        setSearchTerm={setSearchTerm}
+        setActiveFilter={setActiveFilter}
+        activeFilter={activeFilter}
+        filteredConversations={filteredConversations}
+        isLoading={isLoadingConversations}
+      />
+
+      <ChatWindow
+        selectedChat={selectedChat}
+        setSelectedChat={setSelectedChat}
+      />
+    </div>
+  );
 }
